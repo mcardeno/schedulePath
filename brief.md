@@ -1,6 +1,6 @@
-# Schedule Path — brief (Rev 0, 2026-11-25)
+# Schedule Path — brief (Rev 0.1, 2026-11-26)
 
-History: Rev 0 first published to GitHub Pages on 2026-11-25. It covers the full project lifecycle: plan, estimate, resource, baseline, track, report, change control, risks and issues, and closeout.
+History: Rev 0.1 (2026-11-26) adds optional roles, a role picker on each step, predecessors picked by name, a + Add milestone button, a movable/minimisable guide, a % box on Track rows, the actual-effort question on Done, and the Microsoft Project import and actuals-only update export (kept in step with Install Path Rev 0.4). Rev 0 files open unchanged. Rev 0 first published to GitHub Pages on 2026-11-25. It covers the full project lifecycle: plan, estimate, resource, baseline, track, report, change control, risks and issues, and closeout.
 
 ## What it is
 A scheduling app with two goals:
@@ -83,8 +83,17 @@ It's built for experienced schedulers (standard terms, quick controls) and for n
 - **Tabs read back:** Read Me, Project, Roles, Types, Steps, Fields, Groups, Items, Item Fields, Item Steps (overrides, actuals, notes, three-point estimates), Links, Calendar, Layout, Baselines, Baseline Dates, Risks, Lessons, Changes.
 - **Output only:** Status, Look-ahead, Slips, Closeout, Schedule.
 
+## Rev 0.1 (2026-11-26)
+- Compatibility: files saved by Rev 0 open in Rev 0.1 with the same schedule, finish, loading, baselines, risks and change log (tested on three Rev 0 files).
+- Roles are optional. A new schedule starts with no roles (type “Task”, step “Work”, no role). A step with no role takes hours ÷ 8 days (40 h = 5 days), People is ignored, and it isn’t counted on the loading chart; with no roles at all the chart is replaced by a note and a “+ Add a role” button, the last two figure cards become Workload (none set) and Tasks, and Level loading asks for roles first. The Example project keeps its roles.
+- “Done by” on each step in a task’s details: (no role), any role, or “+ New role…” (name, headcount, hours per day; added at once, undoable). A task’s choice overrides its item type’s role for that task only. Item types and Settings use the same choices; every role, even the last, can be removed (its steps go to no role).
+- Predecessors by name: “Pick by name…” in task and group details and “⋯” on the Task list open a searchable list (code, name, groups marked “everything in it”) with tick boxes and a wait in days; it writes the codes for you. The codes still work as before.
+- “+ Add milestone” (Timeline, Network diagram, Task list): name, optional “on or after” date, group, and on the diagram “link it after” the selected box. Milestones use a one-step “Milestone” item type (created when first needed) with 0 days and show as ◆.
+- Guide card: drag it by its top bar anywhere on screen; “–” shrinks it to that bar (▴ brings it back). Position and size are remembered per browser.
+- Track: a % box on every unfinished row (type any number; 100 = done today). After Done today, a 100%, or an update that finishes a step, an optional question: As estimated / About half / About double / type the hours (feeds Estimating history).
+- Microsoft Project (File ▾ and Reports): “Microsoft Project update (actuals)” = Text1, Name, Actual Start, Actual Finish, % Complete, Notes for steps that started, finished or have a note; merge in Project with Text1 as the merge key. “Import from Microsoft Project…” reads Project’s Excel export (any sheet with Text1; Project-style dates and “60%” understood), lists only the differences as Actuals / Plan dates (become “start no earlier than” on unstarted steps) / Notes with tick boxes, and applies them as one undoable change. Same design as Install Path Rev 0.4.
+- Build note: shared code (dates, calendar, Excel reader/writer) and the base styles come from a pinned copy of Install Path Rev 0.3 (lib_source.html), not the live Install Path file.
+
 ## Not yet / ideas
-- Import actuals back from Microsoft Project; linking separate schedule files (merge exists).
-- Picking predecessors by name from a list (parked; codes stay, explained in guided mode).
-- A "+ Add milestone" button (0-day tasks work today).
+- Linking separate schedule files (merge exists).
 - Resources by named person, cost tracking.

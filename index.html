@@ -200,6 +200,10 @@ header .btn{flex:0 0 auto}
 .firstadd{font-size:20px;padding:14px 26px;min-height:56px}
 .tlkey{margin:0 0 8px;align-items:center}
 .coach{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:90;width:390px;max-width:calc(100vw - 32px);background:var(--bg);border:2px solid var(--ctl);border-radius:14px;padding:14px 16px 12px;box-shadow:0 8px 28px rgba(0,0,0,.22);font-size:16px}
+.coach .chead{display:flex;align-items:center;gap:8px;cursor:move;touch-action:none;user-select:none;margin:-4px 0 2px}
+.coach .chead .k{flex:1} .coach .grip{color:var(--ink3);font-size:16px;line-height:1}
+.coach .cmin{min-height:30px;padding:2px 10px}
+.coach.min{width:auto;padding:8px 10px} .coach.min .cbody{display:none} .coach.min .chead{margin:0}
 .coach .k{font-size:13px;color:var(--ctl);font-weight:700;text-transform:uppercase;letter-spacing:.6px}
 .coach h4{margin:4px 0 6px;font-size:19px} .coach p{margin:0 0 10px;line-height:1.4}
 .coach .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -329,6 +333,8 @@ textarea{width:100%;min-height:120px}
       <button id="hOpen">Open a saved schedule…</button>
       <button id="hMerge" title="Add another schedule into this one">Merge another schedule…</button>
       <button id="hMsp" title="Excel file for the Microsoft Project import wizard">Microsoft Project export</button>
+      <button id="hMspUpd" title="Actuals and notes only, to merge into the existing Project file">Microsoft Project update (actuals)</button>
+      <button id="hMspImp" title="Read a file exported from Microsoft Project">Import from Microsoft Project…</button>
       <button id="hPdf">Download report (PDF)</button>
     </div></div>
   <button class="btn" id="saveas">Save as…<span class="dirty" id="dirty" hidden title="Unsaved changes"> ●</span></button>
@@ -351,6 +357,7 @@ textarea{width:100%;min-height:120px}
   <section class="view on" id="v-tl">
     <div class="toolbar">
       <button class="btn sm add" id="addTask">+ Add task</button>
+      <button class="btn sm add" id="addMs" title="A point in time with no duration, like a delivery or approval">+ Add milestone</button>
       <button class="btn sm" id="addGroup">+ Add group</button>
       <button class="btn sm" id="expAll">Expand all</button>
       <button class="btn sm" id="colAll">Collapse all</button>
@@ -373,6 +380,7 @@ textarea{width:100%;min-height:120px}
       <div class="crumbs" id="crumbs"></div>
       <span class="spacer"></span>
       <button class="btn sm add" id="nAdd">+ Add task</button>
+      <button class="btn sm add" id="nAddMs">+ Add milestone</button>
       <button class="btn sm add" id="nAddAfter" disabled title="Select a box first; the new task waits for it">+ Add task after selected</button>
       <button class="btn sm" id="nAddG">+ Add group</button>
       <button class="btn sm" id="nTidy" title="Put the boxes back in automatic order">Tidy layout</button>
@@ -385,7 +393,7 @@ textarea{width:100%;min-height:120px}
     <p class="note">Drag from the ○ on the right of a box to another box to link them (the second waits for the first). Double-click a group, or use Open, to see inside. Dashed arrows come from links between tasks inside the groups.</p>
   </section>
   <section class="view" id="v-list">
-    <div class="toolbar"><input type="text" id="lq" placeholder="Filter tasks" spellcheck="false" style="min-width:14em"><button class="btn sm add" id="listAdd">+ Add task</button><button class="btn sm add" id="pasteBtn">+ Paste tasks</button><button class="btn sm" id="listAddG">+ Add group</button><span class="note">Predecessors: IDs separated by commas, add +N for a wait in days (e.g. T3, T5+2, G2).</span></div>
+    <div class="toolbar"><input type="text" id="lq" placeholder="Filter tasks" spellcheck="false" style="min-width:14em"><button class="btn sm add" id="listAdd">+ Add task</button><button class="btn sm add" id="listAddMs">+ Add milestone</button><button class="btn sm add" id="pasteBtn">+ Paste tasks</button><button class="btn sm" id="listAddG">+ Add group</button><span class="note">Predecessors: IDs separated by commas, add +N for a wait in days (e.g. T3, T5+2, G2).</span></div>
     <div id="listHelp"></div><div class="tablewrap"><table id="tlist"></table></div>
   </section>
   <section class="view" id="v-track">
@@ -397,7 +405,7 @@ textarea{width:100%;min-height:120px}
     <div id="riskBody"></div>
   </section>
   <section class="view" id="v-rep">
-    <div class="toolbar"><button class="btn add" id="repPdf">Download report (PDF)</button><button class="btn" id="repMsp">Microsoft Project export</button><span class="note">Save as also writes these tables to the .xlsx (Status, Look-ahead, Slips, Closeout).</span></div>
+    <div class="toolbar"><button class="btn add" id="repPdf">Download report (PDF)</button><button class="btn" id="repMsp">Microsoft Project export</button><button class="btn" id="repMspUpd">Project update (actuals)</button><button class="btn" id="repMspImp">Import from Project…</button><span class="note">Save as also writes these tables to the .xlsx (Status, Look-ahead, Slips, Closeout).</span></div>
     <div id="repBody"></div>
   </section>
   <section class="view" id="v-chg"><div id="chgList"></div></section>
@@ -410,7 +418,7 @@ textarea{width:100%;min-height:120px}
 
 <script>
 "use strict";
-const BUILD="Rev 0";
+const BUILD="Rev 0.1";
 /* ============ dates & calendar ============ */
 const DAY=86400000;
 const isoToDn=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?Date.UTC(+m[1],m[2]-1,+m[3])/DAY:null};
@@ -535,16 +543,16 @@ const sum=a=>a.reduce((x,y)=>x+y,0);
 
 function blankProject(name,start){
   return{app:'Schedule Path',name:name||'New schedule',start:nextWork(start??TODAY),cal:[],
-    roles:[{id:'R1',name:'Technician',count:2,hpd:8}],
-    types:[{id:'Y1',name:'Task',steps:[{id:'S1',name:'Work',role:'R1',hours:8,crew:1,wait:0}],fields:[]}],
+    roles:[],
+    types:[{id:'Y1',name:'Task',steps:[{id:'S1',name:'Work',role:'',hours:8,crew:1,wait:0}],fields:[]}],
     groups:[],items:[],links:[],pos:{},changes:[]}
 }
 function normProject(p){ // fill gaps so older or hand-edited files still work
   p.app='Schedule Path';p.name=p.name||'Schedule';p.start=p.start??nextWork(TODAY);
-  p.cal=p.cal||[];p.roles=p.roles&&p.roles.length?p.roles:[{id:'R1',name:'Technician',count:1,hpd:8}];
-  p.types=p.types&&p.types.length?p.types:[{id:'Y1',name:'Task',steps:[{id:'S1',name:'Work',role:p.roles[0].id,hours:8,crew:1,wait:0}],fields:[]}];
-  p.types.forEach(t=>{t.steps=t.steps&&t.steps.length?t.steps:[{id:'S1',name:'Work',role:p.roles[0].id,hours:8,crew:1,wait:0}];t.fields=t.fields||[];
-    t.steps.forEach(s=>{s.hours=+s.hours||0;s.crew=Math.max(1,+s.crew||1);s.wait=Math.max(0,+s.wait||0);if(!p.roles.find(r=>r.id===s.role))s.role=p.roles[0].id})});
+  p.cal=p.cal||[];p.roles=Array.isArray(p.roles)?p.roles:[];
+  p.types=p.types&&p.types.length?p.types:[{id:'Y1',name:'Task',steps:[{id:'S1',name:'Work',role:'',hours:8,crew:1,wait:0}],fields:[]}];
+  p.types.forEach(t=>{t.steps=t.steps&&t.steps.length?t.steps:[{id:'S1',name:'Work',role:'',hours:8,crew:1,wait:0}];t.fields=t.fields||[];
+    t.steps.forEach(s=>{s.hours=+s.hours||0;s.crew=Math.max(1,+s.crew||1);s.wait=Math.max(0,+s.wait||0);s.role=s.role||'';if(s.role&&!p.roles.find(r=>r.id===s.role))s.role=''})});p.items&&p.items.forEach(it=>Object.values(it.steps||{}).forEach(o=>{if(o&&o.role&&!p.roles.find(r=>r.id===o.role))delete o.role}));
   p.guide=p.guide&&typeof p.guide==='object'?{on:!!p.guide.on,skip:p.guide.skip||[]}:{on:false,skip:[]};p.baselines=p.baselines||[];p.risks=p.risks||[];p.lessons=p.lessons||[];if(p.bcmp!=null&&!p.baselines[p.bcmp])p.bcmp=null;p.groups=p.groups||[];p.items=p.items||[];p.links=p.links||[];p.pos=p.pos||{};p.changes=p.changes||[];
   p.groups.forEach((g,i)=>{if(g.ord==null)g.ord=i});p.items.forEach((it,i)=>{if(it.ord==null)it.ord=i;it.steps=it.steps||{};it.fields=it.fields||{};if(!p.types.find(t=>t.id===it.type))it.type=p.types[0].id});
   p.links.forEach((l,i)=>{if(!l.id)l.id='L'+(i+1);l.lag=Math.max(0,+l.lag||0)});
@@ -576,8 +584,8 @@ function descGroups(g){const out=[];walkAll(k=>{if(k.k==='g')out.push(k.id)},g);
 
 function stepsOf(it){
   const ty=M.type[it.type]||P.types[0];
-  return ty.steps.map(s=>{const o=(it.steps||{})[s.id]||{};const role=M.role[s.role]||P.roles[0];
-    const hours=o.hours!=null&&o.hours!==''?+o.hours:+s.hours||0;const crew=Math.max(1,+(o.crew??s.crew??1)||1);
+  return ty.steps.map(s=>{const o=(it.steps||{})[s.id]||{};const rid=o.role!=null?o.role:s.role;const role=rid?M.role[rid]||null:null;
+    const hours=o.hours!=null&&o.hours!==''?+o.hours:+s.hours||0;const crew=role?Math.max(1,+(o.crew??s.crew??1)||1):1;
     const hpd=role?Math.max(0.5,+role.hpd||8):8;const auto=Math.max(1,Math.ceil(hours/(crew*hpd)-1e-9));
     const dur=o.dur!=null&&o.dur!==''?Math.max(0,Math.round(+o.dur)):auto;
     return{sid:s.id,name:s.name,role:role?role.id:null,hours,crew,dur,auto,manualDur:o.dur!=null&&o.dur!=='',wait:+s.wait||0,snet:o.start??null,as:o.as??null,af:o.af??null,pct:Math.max(0,Math.min(100,+o.pct||0)),ah:o.ah??null,note:o.note||''}})}
@@ -641,7 +649,7 @@ function compute(){
   const top=gwalk('');
   // loading by role, per week
   const load={all:{}};P.roles.forEach(r=>load[r.id]={});
-  P.items.forEach(i=>{const x=it[i.id];if(!x)return;x.steps.forEach(s=>{if(!s.hours||s.dur===0)return;const per=s.hours/s.dur;for(let d=s.s;d<=s.ef;d++)if(isWork(d)){const w=monday(d);if(load[s.role])load[s.role][w]=(load[s.role][w]||0)+per;load.all[w]=(load.all[w]||0)+per}})});
+  P.items.forEach(i=>{const x=it[i.id];if(!x)return;x.steps.forEach(s=>{if(!s.hours||s.dur===0)return;const per=s.hours/s.dur;for(let d=s.s;d<=s.ef;d++)if(isWork(d)){const w=monday(d);if(load[s.role]){load[s.role][w]=(load[s.role][w]||0)+per;load.all[w]=(load.all[w]||0)+per}}})});
   C={it,gr,top,PF,PS,PFree,dropped,load,TRACK,SD};
   // capacity and over-capacity
   const weeks=Object.keys(load.all).map(Number);let over=0,peak=0,peakW=null;const cap=capWeek;
@@ -711,8 +719,9 @@ function renderKpis(){
   const k=[b?['Finish',fmtY(C.PF),`${deltaTxt(bd,' work days')} vs ${blName(b)}`]:['Finish',fmtY(C.PF),`${deltaTxt(wdD,' work days')} since opened`],
     b?['Progress',Math.round(pr.pct)+'% done',`${nf(pr.earned)} of ${nf(pr.total)} h · planned by now ${pr.total?Math.round(pr.planned/Math.max(1,sumBl(b))*100):0}%`]:['Length',nf(wdBetween(C.PS,C.PF))+' work days',`${fmt(C.PS)} – ${fmt(C.PF)}`],
     ['Critical tasks',`${C.crit} of ${P.items.length}`,'no spare time'],
-    ['Peak week',nf(C.peak)+' h',C.peakW!=null?`${capPeak?Math.round(C.peak/capPeak*100)+'% of '+nf(capPeak)+' h':'no people set'} · wk of ${fmt(C.peakW)}`:'—'],
-    ['Over capacity',nf(C.over)+' h',`${deltaTxt(Math.round(C.over-o.over),' h')} since opened`]];
+    ...(P.roles.length?[['Peak week',nf(C.peak)+' h',C.peakW!=null?`${capPeak?Math.round(C.peak/capPeak*100)+'% of '+nf(capPeak)+' h':'no people set'} · wk of ${fmt(C.peakW)}`:'—'],
+      ['Over capacity',nf(C.over)+' h',`${deltaTxt(Math.round(C.over-o.over),' h')} since opened`]]
+     :[['Workload','—','no roles set (optional)'],['Tasks',String(P.items.length),`${P.groups.length} group${P.groups.length===1?'':'s'} · ${P.links.length} link${P.links.length===1?'':'s'}`]])];
   $('kpis').innerHTML=k.map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join('')}
 
 /* ============ timeline ============ */
@@ -762,7 +771,7 @@ function updateBars(){ // live update while dragging, keeps the DOM
   $('gantt').querySelectorAll('.grow2[data-k]').forEach(row=>{const k=row.dataset.k,id=k.slice(2);
     if(k[0]==='i'){const x=C.it[id];if(!x)return;const bar=row.querySelector('.ibar'),b=barBox(id);bar.style.left=b.l+'px';bar.style.width=b.w+'px';bar.innerHTML=segsHtml(id);bar.classList.toggle('crit',UI.crit&&x.crit);bar.classList.toggle('held',isHeld(id));row.querySelector('.gd').textContent=fmt(x.es)+' – '+fmt(x.ef)}
     else{const x=C.gr[id];const s=row.querySelector('.gsum');if(!s||!x||x.es==null)return;s.style.left=X(x.es)+'px';s.style.width=Math.max(6,(x.ef+1-x.es)*AX.ppd)+'px';s.classList.toggle('crit',UI.crit&&x.crit);row.querySelector('.gd').textContent=fmt(x.es)+' – '+fmt(x.ef)}})}
-function renderRoleSel(){const r=$('rolesel');if(UI.role!=='all'&&!P.roles.find(x=>x.id===UI.role))UI.role='all';
+function renderRoleSel(){const r=$('rolesel');if(!P.roles.length){r.innerHTML=`<span class="note">No roles yet, so nothing is counted here. Roles are optional; add them only if you want to check workload.</span><button class="btn sm" id="rsAdd">+ Add a role</button>`;$('rsAdd').onclick=()=>newRoleDialog(()=>{});return}if(UI.role!=='all'&&!P.roles.find(x=>x.id===UI.role))UI.role='all';
   r.innerHTML=`<span class="note">People:</span><button class="seg${UI.role==='all'?' on':''}" data-role="all">Everyone</button>`+P.roles.map(x=>`<button class="seg${UI.role===x.id?' on':''}" data-role="${esc(x.id)}">${esc(x.name)} · ${x.count} × ${x.hpd} h</button>`).join('')}
 
 /* ============ loading chart ============ */
@@ -770,7 +779,7 @@ function setupCanvas(cv,W,H){const dpr=window.devicePixelRatio||1;if(!cv.dataset
 function pal(){const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();return{ink:g('--ink'),ink2:g('--ink2'),line:g('--line'),bar:g('--bar'),ot:g('--ot'),base:g('--base'),bg:g('--bg'),late:g('--late')}}
 function niceMax(v){if(v<=0)return 1;const e=Math.pow(10,Math.floor(Math.log10(v)));const m=v/e;for(const k of[1,1.5,2,2.5,3,4,5,6,7.5,8,10])if(m<=k+1e-9)return k*e;return 10*e}
 function drawLoad(){
-  const cv=$('cLoad');if(!cv||!AX)return;const body=$('gantt').querySelector('.gbody');const gut=body?body.offsetWidth-body.clientWidth:0;
+  const cv=$('cLoad');if(!cv||!AX)return;cv.style.display=P.roles.length?'':'none';if(!P.roles.length)return;const body=$('gantt').querySelector('.gbody');const gut=body?body.offsetWidth-body.clientWidth:0;
   const W=$('gantt').clientWidth;const {ctx,H}=setupCanvas(cv,W);const c=pal();ctx.clearRect(0,0,W,H);
   const role=UI.role;const L=C.load[role]||{};const O=(OPENLOAD&&OPENLOAD[role])||{};
   const weeks=[];for(let w=monday(AX.a);w<=AX.b;w+=7)weeks.push(w);
@@ -882,9 +891,9 @@ function editItem(id){
   const draw=()=>{const ty=P.types.find(t=>t.id===it.type)||P.types[0];const tmp=stepsOf(it);
     const roleOpt=P.roles;
     const rows=tmp.map((s,j)=>{const o=it.steps[s.sid]||{};const cs=x&&it.type===M.item[id].type?x.steps[j]:null;
-      return`<tr><td><b>${esc(s.name)}</b><div class="gp">${esc((M.role[s.role]||{}).name||'')}</div></td>
+      return`<tr><td><b>${esc(s.name)}</b></td><td>${roleSelect(s.role||'',`data-role="${esc(s.sid)}" data-j="${j}"`)}</td>
       <td style="white-space:nowrap"><input type="number" min="0" step="0.25" data-s="${esc(s.sid)}" data-f="hours" value="${o.hours??''}" placeholder="${(ty.steps[j]||{}).hours}"> <button class="btn sm" data-est="${esc(s.sid)}" data-en="${esc(s.name)}" title="Three-point estimate (best, likely, worst) and history">≈</button>${['eb','em','ew'].map(k=>`<input type="hidden" data-s="${esc(s.sid)}" data-f="${k}" value="${o[k]??''}">`).join('')}</td>
-      <td><input type="number" min="1" step="1" data-s="${esc(s.sid)}" data-f="crew" value="${o.crew??''}" placeholder="${(ty.steps[j]||{}).crew||1}"></td>
+      <td><input type="number" min="1" step="1" data-s="${esc(s.sid)}" data-f="crew" value="${o.crew??''}" placeholder="${(ty.steps[j]||{}).crew||1}"${s.role?'':' disabled title="People only count when the step has a role"'}></td>
       <td><input type="number" min="0" step="1" data-s="${esc(s.sid)}" data-f="dur" value="${o.dur??''}" placeholder="${s.auto}"></td>
       <td><input type="date" data-s="${esc(s.sid)}" data-f="start" value="${o.start!=null?dnToIso(o.start):''}"></td>
       <td class="gp">${s.wait?s.wait+' d':'—'}</td>
@@ -897,18 +906,21 @@ function editItem(id){
         <label>Group<br><select id="eGrp">${groupOptions(it.group)}</select></label>
         <label>Start no earlier than<br><input type="date" id="eStart" value="${it.start!=null?dnToIso(it.start):''}"></label></div>
       ${flds?`<div class="row">${flds}</div>`:''}
-      <div class="tablewrap"><table class="steps"><tr><th>Step</th><th>Hours</th><th>People</th><th>Days</th><th>Start no earlier than</th><th>Wait after</th><th>Dates</th></tr>${rows}</table></div>
-      ${guideOn()?`<div class="help"><b>Hours</b>: how much work the step takes in person-hours (2 people for 4 hours = 8 hours). <b>People</b>: how many work on it at the same time. <b>Days</b>: worked out for you from hours ÷ (people × hours per day); type a number only to override. <b>Start no earlier than</b>: leave blank to start as soon as possible. <b>Wait after</b>: days that must pass before the next step, like a delivery. <b>Predecessors</b> (below): tasks that must finish before this one can start.</div>`:''}
-      <p class="note">Blank = the item type’s value (shown faint). Days are worked out from hours ÷ (people × hours per day) unless you type them; 0 days = a milestone.</p>
-      <div class="row"><label style="flex:1">Predecessors (waits for)<br><input type="text" id="ePred" spellcheck="false" value="${esc(predText(id))}" placeholder="e.g. T3, T5+2, G2" style="width:100%"></label></div>${guideOn()?'<div class="help"><b>Codes</b>: every task and group has a short code. <b>T</b> = task, <b>G</b> = group, numbered in the order you added them (T1 is your first task). To say what has to finish first, type the codes separated by commas, e.g. <b>T1, T3</b>. Add <b>+</b> and a number for a wait in calendar days: <b>T1+2</b> = start 2 days after T1 finishes. A group code like <b>G2</b> means everything in that group must finish first.</div>':''}
+      <div class="tablewrap"><table class="steps"><tr><th>Step</th><th>Done by</th><th>Hours</th><th>People</th><th>Days</th><th>Start no earlier than</th><th>Wait after</th><th>Dates</th></tr>${rows}</table></div>
+      ${guideOn()?`<div class="help"><b>Done by</b>: the role that does the step (optional; pick “+ New role…” to add one). Roles only matter if you want to check workload. <b>Hours</b>: with no role, how long the step takes at 8 hours a day (40 h = 5 days); with a role, person-hours of work (2 people for 4 hours = 8 hours). <b>People</b>: how many of that role work on it at once. <b>Days</b>: worked out for you; type a number only to override. <b>Start no earlier than</b>: leave blank to start as soon as possible. <b>Wait after</b>: days that must pass before the next step, like a delivery. <b>Predecessors</b> (below): tasks that must finish before this one can start.</div>`:''}
+      <p class="note">Blank = the item type’s value (shown faint). Days = hours ÷ 8 with no role, or hours ÷ (people × the role’s hours per day), unless you type them; 0 days = a milestone.</p>
+      <div class="row"><label style="flex:1">Predecessors (waits for)<br><input type="text" id="ePred" spellcheck="false" value="${esc(predText(id))}" placeholder="e.g. T3, T5+2, G2" style="width:100%"></label><button class="btn sm" id="ePick" style="align-self:flex-end">Pick by name…</button></div>${guideOn()?'<div class="help"><b>Codes</b>: every task and group has a short code. <b>T</b> = task, <b>G</b> = group, numbered in the order you added them (T1 is your first task). To say what has to finish first, type the codes separated by commas, e.g. <b>T1, T3</b>. Add <b>+</b> and a number for a wait in calendar days: <b>T1+2</b> = start 2 days after T1 finishes. A group code like <b>G2</b> means everything in that group must finish first.</div>':''}
       ${x?`<p class="note">Now: ${fmtY(x.es)} – ${fmtY(x.ef)} · ${x.float<=0?'<b class="late">critical</b>':'float '+x.float+' work days'} · start is set by ${drv}.</p>`:''}
       <div class="row"><label style="flex:1">Notes<br><textarea id="eNotes">${esc(it.notes||'')}</textarea></label></div>
       <div class="actions"><button class="btn" id="eDel" style="margin-right:auto">Delete task</button><button class="btn" data-close>Cancel</button><button class="btn" id="eSave">Save</button></div>`,true);
     const grab=()=>{it.name=$('eName').value.trim()||it.name;it.group=$('eGrp').value;it.start=isoToDn($('eStart').value);it.notes=$('eNotes').value;
       c.querySelectorAll('[data-fld]').forEach(i=>{it.fields[i.dataset.fld]=i.value});
-      c.querySelectorAll('[data-s]').forEach(i=>{const s=i.dataset.s,f=i.dataset.f;const o=it.steps[s]=it.steps[s]||{};const v=i.value;if(v===''){delete o[f]}else o[f]=f==='start'?isoToDn(v):+v;if(!Object.keys(o).length)delete it.steps[s]})};
+      c.querySelectorAll('[data-s]').forEach(i=>{const s=i.dataset.s,f=i.dataset.f;const o=it.steps[s]=it.steps[s]||{};const v=i.value;if(v===''){delete o[f]}else o[f]=f==='start'?isoToDn(v):+v;if(!Object.keys(o).length)delete it.steps[s]});
+      c.querySelectorAll('[data-role]').forEach(sel=>{const s=sel.dataset.role,v=sel.value;if(v==='__new')return;const tr=((ty.steps[+sel.dataset.j]||{}).role)||'';const o=it.steps[s]=it.steps[s]||{};if(v===tr)delete o.role;else o.role=v;if(!Object.keys(o).length)delete it.steps[s]})};
+    c.querySelectorAll('[data-role]').forEach(sel=>sel.onchange=()=>{if(sel.value!=='__new'){grab();draw();return}newRoleDialog(rid=>{grab();const o=it.steps[sel.dataset.role]=it.steps[sel.dataset.role]||{};const tr=((ty.steps[+sel.dataset.j]||{}).role)||'';if(rid===tr)delete o.role;else o.role=rid;draw()},()=>draw())});
     $('eType').onchange=()=>{grab();it.type=$('eType').value;draw()};
     c.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>estDialog(b.dataset.est,b.dataset.en,it.type));
+    $('ePick').onclick=()=>pickPreds(id,$('ePred').value,t=>{$('ePred').value=t});
     $('eDel').onclick=()=>{closeM(1);deleteItems([id])};
     $('eSave').onclick=()=>{grab();const nid=$('eId').value.trim();const pred=$('ePred').value;
       if(nid!==id&&(!ID_RE.test(nid)||idUsed(nid))){toast(ID_RE.test(nid)?`ID ${nid} is already used.`:'IDs can use letters, numbers, . _ and - only.');return}
@@ -924,13 +936,13 @@ function editGroup(id){const g=M.group[id];const x=C.gr[id]||{};
   modal(1,`<h2>Group: ${esc(g.name)} <span class="gp">${esc(id)}</span></h2>
    <div class="row"><label style="flex:2;min-width:14em">Name<br><input type="text" id="gName" value="${esc(g.name)}" style="width:100%"></label><label>ID<br><input type="text" id="gId" spellcheck="false" value="${esc(id)}" style="width:7em"></label></div>
    <div class="row"><label>Inside group<br><select id="gPar">${groupOptions(g.parent,id)}</select></label><label>Start no earlier than<br><input type="date" id="gStart" value="${g.snet!=null?dnToIso(g.snet):''}"></label></div>
-   <div class="row"><label style="flex:1">Predecessors (nothing in this group starts until these finish)<br><input type="text" id="gPred" spellcheck="false" value="${esc(predText(id))}" placeholder="e.g. G2, T7+3" style="width:100%"></label></div>${guideOn()?'<div class="help"><b>Codes</b>: every task and group has a short code. <b>T</b> = task, <b>G</b> = group, numbered in the order you added them (T1 is your first task). To say what has to finish first, type the codes separated by commas, e.g. <b>T1, T3</b>. Add <b>+</b> and a number for a wait in calendar days: <b>T1+2</b> = start 2 days after T1 finishes. A group code like <b>G2</b> means everything in that group must finish first.</div>':''}
+   <div class="row"><label style="flex:1">Predecessors (nothing in this group starts until these finish)<br><input type="text" id="gPred" spellcheck="false" value="${esc(predText(id))}" placeholder="e.g. G2, T7+3" style="width:100%"></label><button class="btn sm" id="gPick" style="align-self:flex-end">Pick by name…</button></div>${guideOn()?'<div class="help"><b>Codes</b>: every task and group has a short code. <b>T</b> = task, <b>G</b> = group, numbered in the order you added them (T1 is your first task). To say what has to finish first, type the codes separated by commas, e.g. <b>T1, T3</b>. Add <b>+</b> and a number for a wait in calendar days: <b>T1+2</b> = start 2 days after T1 finishes. A group code like <b>G2</b> means everything in that group must finish first.</div>':''}
    <p class="note">${x.n||0} tasks inside · ${x.es!=null?fmtY(x.es)+' – '+fmtY(x.ef):'no dates yet'}${x.float!=null?' · '+(x.float<=0?'<b class="late">critical</b>':'float '+x.float+' work days'):''}</p>
    <div class="row"><button class="btn sm" id="gAddT">+ Task inside</button><button class="btn sm" id="gAddG">+ Group inside</button></div>
    <div class="actions"><button class="btn" id="gDel" style="margin-right:auto">Delete group…</button><button class="btn" data-close>Cancel</button><button class="btn" id="gSave">Save</button></div>`);
   $('gAddT').onclick=()=>{closeM(1);askName('New task in '+g.name,{type:true},(n,t)=>commit(()=>addItem(n,id,t),`Added task ${n}`))};
   $('gAddG').onclick=()=>{closeM(1);askName('New group in '+g.name,{},n=>commit(()=>addGroup(n,id),`Added group ${n}`))};
-  $('gDel').onclick=()=>{closeM(1);deleteGroup(id)};
+  $('gDel').onclick=()=>{closeM(1);deleteGroup(id)};$('gPick').onclick=()=>pickPreds(id,$('gPred').value,t=>{$('gPred').value=t});
   $('gSave').onclick=()=>{const nid=$('gId').value.trim();if(nid!==id&&(!ID_RE.test(nid)||idUsed(nid))){toast(ID_RE.test(nid)?`ID ${nid} is already used.`:'IDs can use letters, numbers, . _ and - only.');return}
     const par=$('gPar').value;let err=null;
     const ok=commit(()=>{const gg=P.groups.find(q=>q.id===id);gg.name=$('gName').value.trim()||gg.name;gg.parent=par;gg.snet=isoToDn($('gStart').value);index();if(nid!==id)renameId(id,nid);err=setPreds(nid,$('gPred').value);if(err)return false;const T=topo(buildGraph(P.links));if(!T.ok){err='That makes a loop.';return false}},`Edited group ${nid}`);
@@ -944,7 +956,7 @@ function deleteGroup(id){const g=M.group[id];const n=descItems(id).length;
 /* ============ item types ============ */
 function editTypes(selId){const T=JSON.parse(JSON.stringify(P.types));let cur=selId&&T.find(t=>t.id===selId)?selId:T[0].id;
   const used=id=>P.items.filter(i=>i.type===id).length;
-  const draw=()=>{const t=T.find(x=>x.id===cur);const ro=r=>P.roles.map(x=>`<option value="${esc(x.id)}"${x.id===r?' selected':''}>${esc(x.name)}</option>`).join('');
+  const draw=()=>{const t=T.find(x=>x.id===cur);const ro=r=>`<option value=""${r?'':' selected'}>(no role)</option>`+P.roles.map(x=>`<option value="${esc(x.id)}"${x.id===r?' selected':''}>${esc(x.name)}</option>`).join('')+'<option value="__new">+ New role…</option>';
     const c=modal(1,`<h2>Item types</h2><p class="note">Each type lists its steps in order. A task of that type goes through the steps one after another, with any wait between them. Changes apply to every task of the type (except values typed on a task).</p>
      <div class="row"><select id="tySel">${T.map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.name)} (${used(x.id)} tasks)</option>`).join('')}</select><button class="btn sm" id="tyNew">+ New type</button><button class="btn sm" id="tyCopy">Copy</button><button class="btn sm" id="tyDel">Delete type</button></div>
      <div class="row"><label style="flex:1">Type name<br><input type="text" id="tyName" value="${esc(t.name)}" style="width:100%"></label></div>
@@ -956,12 +968,13 @@ function editTypes(selId){const T=JSON.parse(JSON.stringify(P.types));let cur=se
      <div>${t.fields.map((f,j)=>`<div class="row"><input type="text" data-fj="${j}" value="${esc(f.label)}"><button class="btn sm" data-frm="${j}" aria-label="Remove field">×</button></div>`).join('')||'<p class="note">None yet (e.g. SWBS, part number, location).</p>'}</div>
      <div class="row"><button class="btn sm" id="tyAddF">+ Field</button></div>
      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn" id="tySave">Save types</button></div>`,true);
-    const grab=()=>{t.name=$('tyName').value.trim()||t.name;c.querySelectorAll('[data-j]').forEach(i=>{const s=t.steps[+i.dataset.j];const f=i.dataset.f;s[f]=f==='name'||f==='role'?i.value:Math.max(f==='crew'?1:0,+i.value||0)});c.querySelectorAll('[data-fj]').forEach(i=>{t.fields[+i.dataset.fj].label=i.value})};
+    const grab=()=>{t.name=$('tyName').value.trim()||t.name;c.querySelectorAll('[data-j]').forEach(i=>{const s=t.steps[+i.dataset.j];const f=i.dataset.f;if(f==='role'&&i.value==='__new')return;s[f]=f==='name'||f==='role'?i.value:Math.max(f==='crew'?1:0,+i.value||0)});c.querySelectorAll('[data-fj]').forEach(i=>{t.fields[+i.dataset.fj].label=i.value})};
     $('tySel').onchange=()=>{grab();cur=$('tySel').value;draw()};
-    $('tyNew').onclick=()=>{grab();const id=newLocalId(T,'Y');T.push({id,name:'New type',steps:[{id:'S1',name:'Work',role:P.roles[0].id,hours:8,crew:1,wait:0}],fields:[]});cur=id;draw()};
+    c.querySelectorAll('select[data-f="role"]').forEach(sel=>sel.onchange=()=>{if(sel.value!=='__new')return;grab();newRoleDialog(rid=>{t.steps[+sel.dataset.j].role=rid;draw()},()=>draw())});
+    $('tyNew').onclick=()=>{grab();const id=newLocalId(T,'Y');T.push({id,name:'New type',steps:[{id:'S1',name:'Work',role:'',hours:8,crew:1,wait:0}],fields:[]});cur=id;draw()};
     $('tyCopy').onclick=()=>{grab();const id=newLocalId(T,'Y');T.push({...JSON.parse(JSON.stringify(t)),id,name:t.name+' (copy)'});cur=id;draw()};
     $('tyDel').onclick=()=>{if(used(cur)){toast(`${used(cur)} task(s) use this type. Change them to another type first.`);return}if(T.length<2){toast('Keep at least one type.');return}T.splice(T.indexOf(t),1);cur=T[0].id;draw()};
-    $('tyAddS').onclick=()=>{grab();t.steps.push({id:newLocalId(t.steps,'S'),name:'Step '+(t.steps.length+1),role:P.roles[0].id,hours:4,crew:1,wait:0});draw()};
+    $('tyAddS').onclick=()=>{grab();t.steps.push({id:newLocalId(t.steps,'S'),name:'Step '+(t.steps.length+1),role:'',hours:4,crew:1,wait:0});draw()};
     $('tyAddF').onclick=()=>{grab();t.fields.push({id:newLocalId(t.fields,'F'),label:'Field'});draw()};
     c.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{grab();t.steps.splice(+b.dataset.rm,1);draw()});
     c.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{grab();const j=+b.dataset.up;[t.steps[j-1],t.steps[j]]=[t.steps[j],t.steps[j-1]];draw()});
@@ -977,8 +990,8 @@ function editSettings(){const R=JSON.parse(JSON.stringify(P.roles));const CAL=JS
      <div class="row"><label style="flex:2;min-width:14em">Schedule name<br><input type="text" id="sName" value="${esc(P.name)}" style="width:100%"></label><label>Project start<br><input type="date" id="sStart" value="${dnToIso(P.start)}"></label></div>
      <h3 class="sect">People (by role)</h3>
      <div class="tablewrap"><table class="steps"><tr><th>Role</th><th>Headcount</th><th>Hours per day</th><th>Used by steps</th><th></th></tr>
-      ${R.map((r,j)=>{const n=sum(P.types.map(t=>t.steps.filter(s=>s.role===r.id).length));return`<tr><td><input type="text" data-r="${j}" data-f="name" value="${esc(r.name)}"></td><td><input type="number" min="0" step="1" data-r="${j}" data-f="count" value="${r.count}"></td><td><input type="number" min="0.5" max="24" step="0.5" data-r="${j}" data-f="hpd" value="${r.hpd}"></td><td class="gp">${n}</td><td><button class="btn sm" data-rr="${j}" ${R.length>1?'':'disabled'} aria-label="Remove role">×</button></td></tr>`}).join('')}</table></div>
-     <div class="row"><button class="btn sm" id="sAddR">+ Role</button><span class="note">Capacity = headcount × hours per day × working days. Removing a role moves its steps to the first role.</span></div>
+      ${R.map((r,j)=>{const n=sum(P.types.map(t=>t.steps.filter(s=>s.role===r.id).length));return`<tr><td><input type="text" data-r="${j}" data-f="name" value="${esc(r.name)}"></td><td><input type="number" min="0" step="1" data-r="${j}" data-f="count" value="${r.count}"></td><td><input type="number" min="0.5" max="24" step="0.5" data-r="${j}" data-f="hpd" value="${r.hpd}"></td><td class="gp">${n}</td><td><button class="btn sm" data-rr="${j}" aria-label="Remove role">×</button></td></tr>`}).join('')}</table></div>
+     <div class="row"><button class="btn sm" id="sAddR">+ Role</button><span class="note">Capacity = headcount × hours per day × working days. Roles are optional: a step with no role takes hours ÷ 8 days and isn’t counted on the loading chart. Removing a role leaves its steps with no role.</span></div>
      <h3 class="sect">Non-working days</h3><p class="note">Weekends are always off. Shutdowns of 3+ weekdays are shaded on the timeline and work never lands in them.</p>
      <div class="taglist" style="max-height:200px">${runs.map((r,j)=>`<div class="lkrow"><span style="flex:1">${r.a===r.b?fmtY(r.a):fmtY(r.a)+' – '+fmtY(r.b)} · ${esc(r.reason||'')}</span><button class="btn sm" data-cr="${j}" aria-label="Remove">×</button></div>`).join('')||'<p class="note">None.</p>'}</div>
      <div class="row"><label>From<br><input type="date" id="cA"></label><label>To (optional)<br><input type="date" id="cB"></label><label style="flex:1;min-width:10em">Reason<br><input type="text" id="cR" placeholder="e.g. Winter shutdown" style="width:100%"></label><button class="btn sm" id="cAdd">Add</button></div>
@@ -991,7 +1004,7 @@ function editSettings(){const R=JSON.parse(JSON.stringify(P.roles));const CAL=JS
     $('cAdd').onclick=()=>{grab();const a=isoToDn($('cA').value),b=isoToDn($('cB').value)??a;if(a==null){toast('Pick a date');return}addCalRange(CAL,Math.min(a,b),Math.max(a,b),$('cR').value.trim()||'Non-working');draw()};
     $('cBC').onclick=()=>{grab();BC_HOL.forEach(([d,r])=>{const dn=isoToDn(d);if(!CAL.some(c=>c.dn===dn))CAL.push({dn,reason:r})});CAL.sort((a,b)=>a.dn-b.dn);draw()};
     $('cClr').onclick=()=>{grab();CAL.length=0;draw()};
-    $('sSave').onclick=()=>{grab();const st=isoToDn($('sStart').value);commit(()=>{const ids=new Set(R.map(r=>r.id));P.types.forEach(t=>t.steps.forEach(s=>{if(!ids.has(s.role))s.role=R[0].id}));P.roles=R;P.cal=CAL;P.name=$('sName').value.trim()||P.name;if(st!=null)P.start=st;if(P.example&&P.name.indexOf('Example')<0)delete P.example;P.guide=P.guide||{on:false,skip:[]};P.guide.on=$('sGuide').checked},'Edited settings');closeM(1)};
+    $('sSave').onclick=()=>{grab();const st=isoToDn($('sStart').value);commit(()=>{const ids=new Set(R.map(r=>r.id));P.types.forEach(t=>t.steps.forEach(s=>{if(s.role&&!ids.has(s.role))s.role=''}));P.items.forEach(i=>Object.values(i.steps||{}).forEach(o=>{if(o&&o.role&&!ids.has(o.role))delete o.role}));P.roles=R;P.cal=CAL;P.name=$('sName').value.trim()||P.name;if(st!=null)P.start=st;if(P.example&&P.name.indexOf('Example')<0)delete P.example;P.guide=P.guide||{on:false,skip:[]};P.guide.on=$('sGuide').checked},'Edited settings');closeM(1)};
     $('sGuideRe').onclick=()=>{grab();P.guide={on:true,skip:[]};closeM(1);refresh();toast('Guide started')}};
   draw()}
 
@@ -1000,7 +1013,7 @@ function renderList(){$('listHelp').innerHTML=guideOn()?'<div class="help"><b>Co
   let h=`<tr><th>ID</th><th>Name</th><th>Type</th><th>Group</th><th class="num">Hours</th><th>Start</th><th>Finish</th><th class="num">Days</th><th class="num">Float</th><th>Predecessors</th><th></th></tr>`;let n=0;
   walkAll((k,d)=>{const id=k.id;const nm=nameOf(id);if(q&&!(id.toLowerCase().includes(q)||nm.toLowerCase().includes(q)||pathOf(id).toLowerCase().includes(q)))return;n++;
     const ind=`padding-left:${6+d*14}px`;
-    if(k.k==='g'){const x=C.gr[id]||{};h+=`<tr class="mrow" style="background:var(--faint)"><td class="gp">${esc(id)}</td><td style="${ind}"><input type="text" data-id="${esc(id)}" data-f="gname" value="${esc(nm)}" style="font-weight:700"></td><td class="gp">Group · ${x.n||0}</td><td class="gp">${esc(pathOf(parentOf(id))||'—')}</td><td class="num">${nf(x.hours||0)}</td><td>${fmt(x.es)}</td><td>${fmt(x.ef)}</td><td class="num">${x.es!=null?wdBetween(x.es,x.ef):''}</td><td class="num${x.crit?' late':''}">${x.float??''}</td><td><input type="text" data-id="${esc(id)}" data-f="pred" spellcheck="false" value="${esc(predText(id))}"></td><td><button class="btn sm" data-ge="${esc(id)}">Edit</button></td></tr>`;return}
+    if(k.k==='g'){const x=C.gr[id]||{};h+=`<tr class="mrow" style="background:var(--faint)"><td class="gp">${esc(id)}</td><td style="${ind}"><input type="text" data-id="${esc(id)}" data-f="gname" value="${esc(nm)}" style="font-weight:700"></td><td class="gp">Group · ${x.n||0}</td><td class="gp">${esc(pathOf(parentOf(id))||'—')}</td><td class="num">${nf(x.hours||0)}</td><td>${fmt(x.es)}</td><td>${fmt(x.ef)}</td><td class="num">${x.es!=null?wdBetween(x.es,x.ef):''}</td><td class="num${x.crit?' late':''}">${x.float??''}</td><td><input type="text" data-id="${esc(id)}" data-f="pred" spellcheck="false" value="${esc(predText(id))}" style="width:calc(100% - 44px)"> <button class="btn sm" data-ppk="${esc(id)}" title="Pick by name" aria-label="Pick predecessors by name">⋯</button></td><td><button class="btn sm" data-ge="${esc(id)}">Edit</button></td></tr>`;return}
     const it=M.item[id],x=C.it[id];const ty=M.type[it.type];const one=ty.steps.length===1;const s0=x.steps[0];
     h+=`<tr class="mrow"><td class="gp">${esc(id)}</td><td style="${ind}"><input type="text" data-id="${esc(id)}" data-f="name" value="${esc(nm)}"></td>
      <td><select data-id="${esc(id)}" data-f="type">${types.map(t=>`<option value="${esc(t[0])}"${t[0]===it.type?' selected':''}>${esc(t[1])}</option>`).join('')}</select></td>
@@ -1008,7 +1021,7 @@ function renderList(){$('listHelp').innerHTML=guideOn()?'<div class="help"><b>Co
      <td class="num">${one?`<input type="number" min="0" step="0.25" data-id="${esc(id)}" data-f="hours" value="${r1(s0.hours)}" style="width:5em">`:nf(x.hours)}</td>
      <td><input type="date" data-id="${esc(id)}" data-f="start" value="${dnToIso(x.es)}" style="min-width:0;width:9em;font-size:15px;padding:4px 6px;min-height:36px" title="${it.start!=null?'Start no earlier than '+fmtY(it.start):'As soon as possible'}"></td>
      <td>${fmt(x.ef)}</td><td class="num">${one?`<input type="number" min="0" step="1" data-id="${esc(id)}" data-f="dur" value="${s0.dur}" style="width:4em">`:wdBetween(x.es,x.ef)}</td>
-     <td class="num${x.crit?' late':''}">${x.stt==='done'?'<span class="good">done</span>':x.float}</td><td><input type="text" data-id="${esc(id)}" data-f="pred" spellcheck="false" value="${esc(predText(id))}"></td><td><button class="btn sm" data-ie="${esc(id)}">Edit</button></td></tr>`});
+     <td class="num${x.crit?' late':''}">${x.stt==='done'?'<span class="good">done</span>':x.float}</td><td><input type="text" data-id="${esc(id)}" data-f="pred" spellcheck="false" value="${esc(predText(id))}" style="width:calc(100% - 44px)"> <button class="btn sm" data-ppk="${esc(id)}" title="Pick by name" aria-label="Pick predecessors by name">⋯</button></td><td><button class="btn sm" data-ie="${esc(id)}">Edit</button></td></tr>`});
   if(!n)h+=`<tr><td colspan="11"><div class="empty">${P.items.length?'Nothing matches the filter.':firstAddHtml()}</div></td></tr>`;
   $('tlist').innerHTML=h;fixSpell($('tlist'))}
 function listChange(e){const el=e.target;setTimeout(()=>listChangeNow(el),0)}
@@ -1032,8 +1045,36 @@ function pasteTasks(){modal(1,`<h2>Paste a list of tasks</h2><p class="note">One
 
 /* ============ changes ============ */
 function bbarHtml(id){const b=BL();const bi=b&&b.it[id];if(!bi)return'';return`<div class="bbar" title="${blName(b)}: ${fmt(bi.es)} – ${fmt(bi.ef)}" style="left:${X(bi.es)}px;width:${Math.max(3,(bi.ef+1-bi.es)*AX.ppd)}px"></div>`}
+function roleSelect(cur,attrs){return`<select ${attrs}><option value=""${cur?'':' selected'}>(no role)</option>${P.roles.map(r=>`<option value="${esc(r.id)}"${r.id===cur?' selected':''}>${esc(r.name)}</option>`).join('')}<option value="__new">+ New role…</option></select>`}
+function newRoleDialog(done,cancel){modal(2,`<h2>New role</h2><div class="row"><label style="flex:1">Role name<br><input type="text" id="nrName" placeholder="e.g. Manager" style="width:100%"></label></div>
+   <div class="row"><label>Headcount<br><input type="number" id="nrCount" min="0" step="1" value="1" style="width:6em"></label><label>Hours per day<br><input type="number" id="nrHpd" min="0.5" max="24" step="0.5" value="8" style="width:6em"></label></div>
+   ${guideOn()?'<div class="help">A <b>role</b> is a kind of person who does work, like Technician or Manager. <b>Headcount</b> = how many you have; <b>hours per day</b> = how long each works. Together they set how much work fits in a week on the loading chart.</div>':''}
+   <div class="actions"><button class="btn" id="nrNo">Cancel</button><button class="btn add" id="nrGo">Add role</button></div>`);
+  const no=()=>{closeM(2);if(cancel)cancel()};$('nrNo').onclick=no;setTimeout(()=>$('nrName').focus(),30);
+  const go=()=>{const n=$('nrName').value.trim();if(!n){$('nrName').focus();return}const ex=P.roles.find(r=>r.name.toLowerCase()===n.toLowerCase());if(ex){closeM(2);done(ex.id);return}
+    let id;commit(()=>{id=newLocalId(P.roles,'R');P.roles.push({id,name:n,count:Math.max(0,+$('nrCount').value||0),hpd:Math.max(0.5,+$('nrHpd').value||8)})},`Added role ${n}`);closeM(2);done(id)};
+  $('nrGo').onclick=go;$('nrName').onkeydown=e=>{if(e.key==='Enter')go()}}
 function isHeld(id){const it=M.item[id],x=C.it[id];return!!(it&&x&&it.start!=null&&x.drv&&x.drv!=='manual'&&x.es>nextWork(it.start))}
 function firstAddHtml(){return`<p style="margin-top:0">No tasks yet.</p><button class="btn add firstadd" data-firstadd>+ Add your first task</button><p class="note" style="margin-bottom:0">Other ways to add tasks: <b>+ Paste tasks</b> on the Task list, or <b>+ Import tasks</b> from a spreadsheet.</p>`}
+function msType(){let t=P.types.find(x=>x.ms)||P.types.find(x=>x.name.toLowerCase()==='milestone'&&x.steps.length===1);if(!t){t={id:newLocalId(P.types,'Y'),name:'Milestone',ms:true,steps:[{id:'S1',name:'Milestone',role:'',hours:0,crew:1,wait:0}],fields:[]};P.types.push(t);index()}return t}
+function addMilestoneDialog(par,after){const c=modal(2,`<h2>New milestone</h2><div class="row"><label style="flex:1">Name<br><input type="text" id="msName" placeholder="e.g. Consoles delivered" style="width:100%"></label></div>
+   <div class="row"><label>On or after (optional)<br><input type="date" id="msDate"></label><label>Group<br><select id="msGrp">${groupOptions(par||'')}</select></label></div>
+   ${after?`<label class="choice"><input type="checkbox" id="msAfter" checked> Link it after ${esc(nameOf(after))}</label>`:''}
+   ${guideOn()?'<div class="help">A <b>milestone</b> is a moment with no length, like “Consoles delivered” or “Design approved”. It shows as a ◆ diamond. Link tasks to it so they wait for it. A date makes it happen no earlier than that day.</div>':''}
+   <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn add" id="msGo">Add milestone</button></div>`);setTimeout(()=>$('msName').focus(),30);
+  const go=()=>{const n=$('msName').value.trim();if(!n){$('msName').focus();return}const d=isoToDn($('msDate').value),g=$('msGrp').value,lk=after&&$('msAfter')&&$('msAfter').checked;closeM(2);
+    commit(()=>{const t=msType();const id=addItem(n,g,t.id,{steps:{[t.steps[0].id]:{dur:0}}});if(d!=null)M.item[id].start=d;if(lk)P.links.push({id:newLocalId(P.links,'L'),from:after,to:id,lag:0});UI.sel={k:'n',id}},`Added milestone ${n}${d!=null?' ('+fmtY(d)+')':''}`)};
+  $('msGo').onclick=go;$('msName').onkeydown=e=>{if(e.key==='Enter')go()}}
+function parsePredText(txt){const out=[];String(txt||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).forEach(t=>{const m=/^([^+\s]+)\s*(?:\+\s*(\d+)\s*d?)?$/i.exec(t);if(m)out.push({id:m[1],lag:m[2]?+m[2]:0})});return out}
+function pickPreds(selfId,txt,cb){const cur=new Map(parsePredText(txt).map(p=>[p.id,p.lag]));const bad=id=>id===selfId||isAncestor(id,selfId)||isAncestor(selfId,id);
+  const list=[];walkAll((k,d)=>{if(!bad(k.id))list.push({id:k.id,d,g:k.k==='g'})});
+  const c=modal(2,`<h2>Waits for…</h2><p class="note">Tick what must finish before “${esc(nameOf(selfId))}” can start. Add a wait in days if needed.</p>
+   <input type="text" id="ppQ" placeholder="Search by name or code" spellcheck="false" style="width:100%;margin-bottom:8px">
+   <div class="taglist" id="ppL" style="max-height:48vh">${list.map(o=>`<div class="lkrow ppr" data-pp="${esc(o.id)}" data-s="${esc((o.id+' '+nameOf(o.id)+' '+pathOf(o.id)).toLowerCase())}" style="padding-left:${o.d*14}px"><label class="choice" style="flex:1"><input type="checkbox" class="ppC" ${cur.has(o.id)?'checked':''}> <span><span class="gp">${esc(o.id)}</span> ${o.g?'<b>'+esc(nameOf(o.id))+'</b> <span class="gp">(group: everything in it)</span>':esc(nameOf(o.id))}</span></label><label class="gp">wait <input type="number" class="ppW" min="0" step="1" value="${cur.get(o.id)||0}"> d</label></div>`).join('')||'<p class="note">Nothing else to pick yet.</p>'}</div>
+   <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn add" id="ppGo">Use these</button></div>`,true);
+  $('ppQ').oninput=()=>{const q=$('ppQ').value.trim().toLowerCase();c.querySelectorAll('.ppr').forEach(r=>r.style.display=!q||r.dataset.s.includes(q)?'':'none')};setTimeout(()=>$('ppQ').focus(),30);
+  $('ppGo').onclick=()=>{const keep=[...cur.keys()].filter(id=>!list.some(o=>o.id===id));const picked=[...c.querySelectorAll('.ppr')].filter(r=>r.querySelector('.ppC').checked).map(r=>{const w=Math.max(0,Math.round(+r.querySelector('.ppW').value||0));return r.dataset.pp+(w?'+'+w:'')});
+    closeM(2);cb([...keep.map(id=>id+(cur.get(id)?'+'+cur.get(id):'')),...picked].join(', '))}}
 function addTaskDialog(par){askName('New task'+(par?' in '+nameOf(par):''),{type:true,group:par||true},(n,t,g)=>commit(()=>addItem(n,g,t),`Added task ${n}`))}
 function renderChg(){$('chgList').innerHTML=P.changes.length?`<div class="tablewrap"><table><tr><th>When</th><th>What changed</th></tr>${[...P.changes].reverse().map(c=>`<tr><td style="white-space:nowrap">${esc(c.when)}</td><td>${esc(c.what)}</td></tr>`).join('')}</table></div>`:'<div class="empty">No changes yet.</div>'}
 
@@ -1181,7 +1222,7 @@ function renderTrack(){const b=BL();const rows=trackRows();const pr=progress();
   $('lockBase').textContent=P.baselines.length?'Re-baseline…':'Lock baseline…';$('trToday').textContent=fmtY(TODAY);$('trTo').value=dnToIso(UI.trTo??TODAY+14);
   const sec=(cat,title,note)=>{const rs=rows.filter(r=>r.cat===cat);if(!rs.length)return'';return`<h3 class="sect">${title} <span class="note">${rs.length} · ${note}</span></h3><div class="tablewrap"><table><tr><th>Task · step</th><th>Baseline</th><th>Now</th><th>Status</th><th></th></tr>${rs.map(r=>{const s=r.s;
     return`<tr><td><span class="gp">${esc(r.id)}</span> <b>${esc(r.it.name)}</b><div class="gp">${esc(s.name)} · ${esc((M.role[s.role]||{}).name||'')} · ${r1(s.hours)} h</div></td><td>${r.bs?fmt(r.bs[0])+' – '+fmt(r.bs[1]):'—'}</td><td>${fmt(s.s)} – ${fmt(s.ef)}${s.note?`<div class="gp">“${esc(s.note)}”</div>`:''}</td><td>${pill(r)}</td>
-     <td style="white-space:nowrap">${s.stt==='todo'?`<button class="btn sm" data-q="start" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Started today</button> `:s.stt==='wip'?`<button class="btn sm" data-q="done" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Done today</button> `:''}<button class="btn sm" data-q="upd" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Update…</button></td></tr>`}).join('')}</table></div>`};
+     <td style="white-space:nowrap">${s.stt!=='done'&&s.dur>0?`<label class="gp"><input type="number" class="trPct" data-i="${esc(r.id)}" data-s="${esc(s.sid)}" min="0" max="100" step="5" value="${s.pct||''}" placeholder="0" style="width:4.6em" aria-label="% complete"> %</label> `:''}${s.stt==='todo'?`<button class="btn sm" data-q="start" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Started today</button> `:s.stt==='wip'?`<button class="btn sm" data-q="done" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Done today</button> `:''}<button class="btn sm" data-q="upd" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Update…</button></td></tr>`}).join('')}</table></div>`};
   const g=guideOn()?`<div class="help"><b>How tracking works:</b> each row is one step of a task. Press <b>Started today</b> when work begins and <b>Done today</b> when it ends, or <b>Update…</b> to type other dates, a % complete (how much of the work is done), the hours it really took, and a note. Anything you don’t touch is assumed to go to plan, but work can’t be planned in the past, so steps not started yet move to today. <b>Late</b> means the baseline date has passed and it hasn’t started or finished.</div>`:'';
   $('trackBody').innerHTML=(b?'':`<div class="empty" style="margin-bottom:14px">No baseline yet. Press <b>Lock baseline…</b> to freeze today’s plan as the yardstick. You can still record actuals without one, but nothing will show as late.</div>`)+g+
    `<p class="note">Done: <b>${nf(pr.earned)} of ${nf(pr.total)} h</b> (${Math.round(pr.pct)}%)${pr.planned!=null?` · planned by today: ${nf(pr.planned)} h (${pr.total?Math.round(pr.planned/Math.max(1,b?sumBl(b):pr.total)*100):0}%)`:''} · finish now ${fmtY(C.PF)}${b?` · ${blName(b)} finish ${fmtY(b.PF)}`:''}</p>`+
@@ -1190,7 +1231,17 @@ const sumBl=b=>{let t=0;for(const id in b.it)t+=b.it[id].h||0;return t};
 function stepRef(id,sid){const it=P.items.find(i=>i.id===id);it.steps=it.steps||{};return it.steps[sid]=it.steps[sid]||{}}
 function quickStatus(kind,id,sid){const nm=`${id} ${nameOf(id)} · ${(C.it[id].steps.find(s=>s.sid===sid)||{}).name}`;
   if(kind==='start')commit(()=>{const o=stepRef(id,sid);o.as=TODAY},`${nm}: started ${fmtY(TODAY)}`);
-  if(kind==='done')commit(()=>{const o=stepRef(id,sid);if(o.as==null)o.as=TODAY;o.af=Math.max(TODAY,o.as);o.pct=100},`${nm}: finished ${fmtY(TODAY)}`)}
+  if(kind==='done'){commit(()=>{const o=stepRef(id,sid);if(o.as==null)o.as=TODAY;o.af=Math.max(TODAY,o.as);o.pct=100},`${nm}: finished ${fmtY(TODAY)}`);askEffort(id,sid)}}
+function setPct(id,sid,v){const p=Math.max(0,Math.min(100,Math.round(+v||0)));if(p>=100){quickStatus('done',id,sid);return}const s=C.it[id].steps.find(q=>q.sid===sid);
+  commit(()=>{const o=stepRef(id,sid);if(p>0){o.pct=p;if(o.as==null)o.as=Math.min(TODAY,Math.max(s.s,TODAY-365))}else delete o.pct},`${id} ${s.name}: ${p}% complete`)}
+function askEffort(id,sid){const s=C.it[id].steps.find(q=>q.sid===sid);if(!s||!(s.hours>0))return;const o=(M.item[id].steps||{})[sid]||{};if(o.ah!=null)return;
+  modal(1,`<h2>How long did it take?</h2><p class="note">Optional. ${esc(id)} ${esc(nameOf(id))} · ${esc(s.name)} · estimate ${r1(s.hours)} h. Real hours build up the Estimating history on Reports; they don’t change the schedule.</p>
+   <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-ef="1">As estimated</button><button class="btn" data-ef="0.5">About half</button><button class="btn" data-ef="2">About double</button></div>
+   <div class="row"><label>Or type the hours<br><input type="number" id="efH" min="0" step="0.25" style="width:7em"></label><button class="btn" id="efGo" style="align-self:flex-end">Save hours</button></div>
+   <div class="actions"><button class="btn" data-close>Skip</button></div>`);
+  const done=v=>{closeM(1);commit(()=>{stepRef(id,sid).ah=v},`${id} ${s.name}: ${r1(v)} h actual`)};
+  document.querySelectorAll('#m1c [data-ef]').forEach(b=>b.onclick=()=>done(Math.round(s.hours*(+b.dataset.ef)*4)/4));
+  $('efGo').onclick=()=>{if($('efH').value===''){toast('Type the hours');return}done(Math.max(0,+$('efH').value))}}
 function updateDialog(id,sid){const x=C.it[id];const s=x.steps.find(q=>q.sid===sid);const o=(M.item[id].steps||{})[sid]||{};
   modal(1,`<h2>${esc(nameOf(id))} · ${esc(s.name)}</h2><p class="note">${esc(id)} · planned ${r1(s.hours)} h · now ${fmt(s.s)} – ${fmt(s.ef)}</p>
    ${guideOn()?'<div class="help"><b>Actual start/finish</b>: the real dates. <b>% complete</b>: how much of the work is done (50 = half). <b>Actual hours</b>: what it really took, used to improve future estimates. Leave anything blank you don’t know.</div>':''}
@@ -1199,9 +1250,9 @@ function updateDialog(id,sid){const x=C.it[id];const s=x.steps.find(q=>q.sid===s
    <div class="actions"><button class="btn" id="uClr" style="margin-right:auto">Clear actuals</button><button class="btn" data-close>Cancel</button><button class="btn add" id="uGo">Save</button></div>`);
   $('uClr').onclick=()=>{closeM(1);commit(()=>{const r=stepRef(id,sid);['as','af','pct','ah','note'].forEach(k=>delete r[k])},`${id} ${s.name}: actuals cleared`)};
   $('uGo').onclick=()=>{const a=isoToDn($('uA').value),f=isoToDn($('uF').value),p=$('uP').value===''?null:Math.max(0,Math.min(100,+$('uP').value)),h=$('uH').value===''?null:Math.max(0,+$('uH').value),n=$('uN').value.trim();
-    if(a!=null&&f!=null&&f<a){toast('The finish can’t be before the start.');return}if((a!=null&&a>TODAY)||(f!=null&&f>TODAY)){toast('Actual dates can’t be in the future.');return}closeM(1);
+    if(a!=null&&f!=null&&f<a){toast('The finish can’t be before the start.');return}if((a!=null&&a>TODAY)||(f!=null&&f>TODAY)){toast('Actual dates can’t be in the future.');return}closeM(1);const wasDone=o.af!=null;
     commit(()=>{const r=stepRef(id,sid);const set=(k,v)=>{if(v==null||v==='')delete r[k];else r[k]=v};set('as',a);set('af',f);set('pct',f!=null?100:p);set('ah',h);set('note',n)},
-      `${id} ${s.name}: ${[a!=null?'started '+fmt(a):'',f!=null?'finished '+fmt(f):p!=null?p+'% complete':'',h!=null?h+' h actual':'',n?'“'+n+'”':''].filter(Boolean).join(', ')||'status updated'}`)}}
+      `${id} ${s.name}: ${[a!=null?'started '+fmt(a):'',f!=null?'finished '+fmt(f):p!=null?p+'% complete':'',h!=null?h+' h actual':'',n?'“'+n+'”':''].filter(Boolean).join(', ')||'status updated'}`);if(f!=null&&!wasDone&&h==null)askEffort(id,sid)}}
 
 /* ============ risks & issues ============ */
 function renderRisks(){const show=UI.rkAll?P.risks:P.risks.filter(r=>r.status!=='Closed');const g=guideOn();
@@ -1259,7 +1310,7 @@ function estDialog(sid,stepName,typeId){const inp=document.querySelector(`#m1c [
 
 /* ============ levelling ============ */
 function dailyOver(){const cap={},L={};P.roles.forEach(r=>{cap[r.id]=(+r.count||0)*(+r.hpd||0);L[r.id]={}});P.items.forEach(i=>C.it[i.id].steps.forEach(s=>{if(!s.hours||s.dur===0||!L[s.role]||s.stt==='done')return;const per=s.hours/Math.max(1,s.dur);for(let d=s.s;d<=s.ef;d++)if(isWork(d))L[s.role][d]=(L[s.role][d]||0)+per}));let o=0;for(const r in L)for(const d in L[r])o+=Math.max(0,L[r][d]-cap[r]);return Math.round(o)}
-function levelDialog(){compute();const over=Math.round(C.over),dov=dailyOver();
+function levelDialog(){compute();if(!P.roles.length){toast('Levelling needs roles: add them in Settings or on a task’s step.');return}const over=Math.round(C.over),dov=dailyOver();
   modal(1,`<h2>Level the loading</h2><p>Over capacity now: <b>${nf(over)} h</b> by week, <b>${nf(dov)} h</b> counted day by day (a busy day can hide inside a quiet week). The app moves tasks that haven’t started to later dates where the people are free, starting with the tasks that have the most spare time.</p>
    ${guideOn()?'<div class="help"><b>Smooth</b> only uses spare time (float), so the finish date stays put but some overload may remain. <b>Level</b> pushes work as far as needed to fit the people you have, so the finish can move later. Either way you can Undo.</div>':''}
    <label class="choice" style="margin:8px 0"><input type="radio" name="lvM" value="smooth" checked> <span><b>Smooth</b>: keep the finish date, use spare time only</span></label>
@@ -1299,6 +1350,51 @@ function buildProjectXlsx(){const D='d',T='s',N='n';const out=[];const add=o=>{o
     ['Resources','Text2 = the role that does the step; Number1 = the step’s hours. Resources aren’t created; don’t run automatic levelling.']];
   return writeXlsx([{name:'Read Me',cols:[{h:'Schedule Path',w:28,t:T},{h:'',w:120,t:T}],rows:readme},{name:'Tasks',cols,rows},{name:'Calendar',cols:[{h:'Non-working date',w:16,t:D},{h:'Reason',w:40,t:T}],rows:[...P.cal].sort((a,b)=>a.dn-b.dn).map(c=>[c.dn,c.reason])}])}
 async function doProjectExport(){compute();try{if(await dlBlob(buildProjectXlsx(),`${safeName(P.name)} - MS Project Import - ${fileStamp()}.xlsx`))toast('Microsoft Project file ready')}catch(e){console.error(e);toast('Export failed: '+e.message)}}
+
+/* ============ Microsoft Project: import and update export ============ */
+function anyDate(v){if(v==null||v==='')return null;if(typeof v==='number')return toDn(v);let s=String(v).trim();if(!s||/^(NA|N\/A|—|-)$/i.test(s))return null;
+  s=s.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i,'').replace(/\s+\d{1,2}:\d{2}(:\d{2})?\s*(am|pm)?$/i,'').trim();
+  let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);if(m)return isoToDn(`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`);
+  m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(s);if(m){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let mo=a,d=b;if(a>12&&b<=12){mo=b;d=a}return isoToDn(`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`)}
+  const t=Date.parse(s);if(!isNaN(t)){const dt=new Date(t);return isoToDn(`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`)}return null}
+function anyPct(v){if(v==null||v==='')return null;let n=typeof v==='number'?v:parseFloat(String(v).replace('%',''));if(!isFinite(n))return null;if(typeof v==='number'&&n>0&&n<1&&!Number.isInteger(n))n*=100;return Math.max(0,Math.min(100,Math.round(n)))}
+function readProjectRows(sh){const norm=k=>String(k||'').toLowerCase().replace(/[^a-z0-9%]/g,'');
+  for(const name of Object.keys(sh)){const grid=sh[name];if(!grid||!grid.length)continue;let hr=-1;for(let i=0;i<Math.min(6,grid.length);i++)if((grid[i]||[]).some(c=>norm(c)==='text1')){hr=i;break}if(hr<0)continue;
+    const head=grid[hr].map(norm);const ix=k=>head.findIndex(h=>k.includes(h));
+    const I={t1:ix(['text1']),name:ix(['name','taskname']),start:ix(['start']),finish:ix(['finish']),as:ix(['actualstart']),af:ix(['actualfinish']),pct:ix(['%complete','percentcomplete','complete%']),notes:ix(['notes'])};
+    const out=[];for(let i=hr+1;i<grid.length;i++){const r=grid[i]||[];const t1=r[I.t1]==null?'':String(r[I.t1]).trim();if(!t1)continue;const g=k=>I[k]>=0?r[I[k]]:null;
+      out.push({t1,name:g('name'),start:anyDate(g('start')),finish:anyDate(g('finish')),as:anyDate(g('as')),af:anyDate(g('af')),pct:anyPct(g('pct')),notes:g('notes')==null?null:String(g('notes')).trim(),has:{start:I.start>=0,finish:I.finish>=0,pct:I.pct>=0,notes:I.notes>=0}})}
+    return{sheet:name,rows:out}}
+  return null}
+function projKeys(){const K={};P.items.forEach(i=>{const x=C.it[i.id];if(!x)return;if(x.steps.length===1)K[i.id]={id:i.id,s:x.steps[0]};else{K[i.id]={id:i.id,item:true};x.steps.forEach(s=>K[`${i.id} ${s.name}`]={id:i.id,s})}});return K}
+function planSpImport(rows){const K=projKeys();const ch=[];let matched=0;const unmatched=[];const add=(cat,id,sid,field,from,to,apply)=>ch.push({cat,item:id,sid,field,from,to,apply});
+  for(const p of rows){const k=K[p.t1];if(!k){if(!M.group[p.t1])unmatched.push(p.t1);continue}matched++;if(k.item)continue;const s=k.s,id=k.id,sid=s.sid,o=(M.item[id].steps||{})[sid]||{};const lbl=`${s.name}`;
+    const fut=d=>d!=null&&d>TODAY;const done=p.pct===100||(p.af!=null&&(p.pct==null||p.pct===100));
+    if(done&&p.af!=null&&!fut(p.af)){if(o.af!==p.af)add('Actuals',id,sid,lbl+': actual finish',o.af!=null?dnToIso(o.af):'',dnToIso(p.af),()=>{const r=stepRef(id,sid);r.af=p.af;r.pct=100;if(p.as!=null&&p.as<=p.af)r.as=p.as;else if(r.as==null||r.as>p.af)r.as=p.af})}
+    else if(s.stt!=='done'){if(p.pct!=null&&p.pct>0&&p.pct<100&&p.pct!==Math.round(s.pct||0))add('Actuals',id,sid,lbl+': % complete',Math.round(s.pct||0),p.pct,()=>{const r=stepRef(id,sid);r.pct=p.pct;if(r.as==null)r.as=p.as!=null&&!fut(p.as)?p.as:TODAY});
+      if(p.as!=null&&!fut(p.as)&&o.as!==p.as&&(p.pct==null||p.pct>0))add('Actuals',id,sid,lbl+': actual start',o.as!=null?dnToIso(o.as):'',dnToIso(p.as),()=>{stepRef(id,sid).as=p.as});
+      else if(s.stt==='todo'&&p.start!=null&&p.start!==s.s)add('Plan',id,sid,lbl+': start no earlier than',dnToIso(s.s),dnToIso(p.start),()=>{stepRef(id,sid).start=p.start})}
+    const mine=[s.note,s===C.it[id].steps[0]?M.item[id].notes:''].filter(Boolean).join(' · ');if(p.has.notes&&p.notes&&p.notes!==mine&&p.notes!==(s.note||''))add('Notes',id,sid,lbl+': note',s.note||'',p.notes,()=>{stepRef(id,sid).note=p.notes})}
+  return{ch,matched,unmatched}}
+function importSpProject(f){FILEFOR='msp';const i=$('file');i.value='';i.accept='.xlsx';i.click()}
+async function spProjectFile(file){try{const sh=await readXlsx(await file.arrayBuffer());const R=readProjectRows(sh);if(!R){toast('No “Text1” column found. Export from Project with the Text1 field included.');return}
+  const plan=planSpImport(R.rows);const n=c=>plan.ch.filter(x=>x.cat===c).length;
+  const c=modal(1,`<h2>Import from Microsoft Project</h2><p class="note">${esc(file.name)} · sheet “${esc(R.sheet)}” · ${R.rows.length} rows with Text1 · ${plan.matched} matched${plan.unmatched.length?` · ${plan.unmatched.length} not recognised`:''}. Nothing changes until you press Import, and you can Undo it.</p>
+   ${plan.ch.length?`<div class="row" style="flex-wrap:wrap;gap:14px"><label class="choice"><input type="checkbox" class="pjCat" value="Actuals" checked> Actuals (${n('Actuals')})</label><label class="choice"><input type="checkbox" class="pjCat" value="Plan" checked> Plan dates (${n('Plan')})</label><label class="choice"><input type="checkbox" class="pjCat" value="Notes" checked> Notes (${n('Notes')})</label></div>
+   <div class="tablewrap" style="max-height:44vh;overflow:auto"><table><tr><th>What</th><th>Task</th><th>Field</th><th>Now</th><th>From Project</th></tr>${plan.ch.slice(0,400).map(x=>`<tr><td>${x.cat}</td><td><span class="gp">${esc(x.item)}</span> ${esc(nameOf(x.item))}</td><td>${esc(x.field)}</td><td class="gp">${esc(String(x.from??''))}</td><td>${esc(String(x.to??''))}</td></tr>`).join('')}</table></div>`:'<p><b>No differences found.</b> Schedule Path already matches the Project file.</p>'}
+   ${plan.unmatched.length?`<p class="note">Not recognised (first 10): ${plan.unmatched.slice(0,10).map(esc).join(', ')}</p>`:''}
+   <p class="note">Matched on Text1, the fixed code written by Schedule Path’s Microsoft Project export. Plan dates from Project become “start no earlier than” dates on steps that haven’t started.</p>
+   <div class="actions"><button class="btn" data-close>Cancel</button>${plan.ch.length?'<button class="btn add" id="pjGo">Import</button>':''}</div>`,true);
+  const go=$('pjGo');if(go)go.onclick=()=>{const cats=new Set([...c.querySelectorAll('.pjCat:checked')].map(x=>x.value));const pick=plan.ch.filter(x=>cats.has(x.cat));if(!pick.length){toast('Tick at least one kind of change');return}closeM(1);
+    commit(()=>{pick.forEach(x=>{x.apply();log(`Project import: ${x.item} ${x.field} ${x.from||'—'} → ${x.to}`)})},null,true);toast(`Imported ${pick.length} change(s) from Microsoft Project`)}}catch(e){console.error(e);toast('Could not read that file: '+e.message)}}
+function buildSpUpdate(){const rows=[];const K=projKeys();const key={};for(const k in K)if(!K[k].item)key[K[k].id+'|'+K[k].s.sid]=k;
+  walkAll(k=>{if(k.k!=='i')return;const x=C.it[k.id];x.steps.forEach(s=>{if(s.stt==='todo'&&!s.note)return;const t1=key[k.id+'|'+s.sid];rows.push([t1,`${nameOf(k.id)}${x.steps.length>1?' · '+s.name:''}`,s.as??(s.stt==='done'?null:null),s.af,s.stt==='done'?100:Math.round(s.pct||0),s.note||null])})});
+  const readme=[['Microsoft Project update',`Actuals and notes from Schedule Path ${BUILD}, status date ${fmtY(TODAY)}, made ${stamp()} from “${P.name}”. ${rows.length} rows. Only actuals (Actual Start, Actual Finish, % Complete) and notes, no plan dates.`],
+    ['How to merge','In the Project file made from Schedule Path’s export: File > Open > this .xlsx > Import Wizard > New map > “Merge the data into the active project” > Tasks > source sheet “Updates”. Map Text1 → Text1, Actual Start, Actual Finish, % Complete and Notes to the same fields, Name → (not mapped). Select the Text1 row, press “Set Merge Key”, then Finish.'],
+    ['Matching','Text1 is the fixed code from the Schedule Path export: the task code (e.g. T3) for a one-step task, or “T3 Install” for a step of a task with several steps.'],
+    ['Notes','Notes replace the task’s notes in Project. Leave Notes unmapped to keep Project’s notes.']];
+  return writeXlsx([{name:'Read Me',cols:[{h:'Schedule Path',w:26,t:'s'},{h:'',w:120,t:'s'}],rows:readme},{name:'Updates',cols:[{h:'Text1',w:24,t:'s'},{h:'Name',w:40,t:'s'},{h:'Actual Start',w:12,t:'d'},{h:'Actual Finish',w:12,t:'d'},{h:'% Complete',w:10,t:'n'},{h:'Notes',w:50,t:'s'}],rows}])}
+async function doSpUpdate(){compute();try{if(await dlBlob(buildSpUpdate(),`${safeName(P.name)} - MS Project Update - ${fileStamp()}.xlsx`))toast('Project update file ready')}catch(e){console.error(e);toast('Export failed: '+e.message)}}
 
 /* ============ PDF report ============ */
 function pdfFromPages(pages){
@@ -1347,7 +1443,7 @@ const q1=s=>document.querySelector(s);
 const qn=(s,n)=>document.querySelectorAll(s)[n]||null;
 const firstAdd=()=>q1('[data-firstadd]');
 const selBox=()=>UI.sel&&UI.sel.k==='n'?UI.sel.id:null;
-const HOURS='how much work it takes in person-hours (2 people for 4 hours = 8 hours). The app works out the days from the people you have';
+const HOURS='how long it takes (with no role, at 8 hours a day: 40 hours = 5 days)';
 const GSTEPS=[
   {id:'add1',title:'Add your first task',done:()=>P.items.length>=1,
    tl:()=>({text:'A task is one job that takes time, like “Install switchboard”. Press <b>+ Add task</b>, type a name and press Add.',el:firstAdd()||q1('#addTask')}),
@@ -1374,7 +1470,7 @@ const GSTEPS=[
      return{text:'To put a task in a group, tap the task’s box, press <b>Edit details…</b> and choose the <b>Group</b>.',el:(q1('#nsvg .nb:not(.grp) rect.bx'))}},
    list:()=>P.groups.length?{text:'Pick the group in a task’s <b>Group</b> column.',el:q1('#tlist [data-f="group"]')}:{text:'Groups keep a big schedule tidy, like Installation › System 420. Press <b>+ Add group</b> and name it. Then pick it in the tasks’ <b>Group</b> column.',el:q1('#listAddG')}},
   {id:'people',title:'Check your people and calendar',manual:true,
-   all:()=>({text:'Open <b>Settings</b> (top right). Set how many people you have in each role and their hours per day, and add holidays or shutdowns. These decide how many days each task takes and how much work fits in a week.',el:q1('#hSet')})},
+   all:()=>({text:'Open <b>Settings</b> (top right) to add holidays or shutdowns. Roles are <b>optional</b>: add them (e.g. Technician, 3 people, 8 hours a day) only if you want to check workload on the loading chart. Without roles, a task’s hours are its length at 8 hours a day.',el:q1('#hSet')})},
   {id:'read',title:'Read the result, then try changes',manual:true,
    tl:()=>({text:'Tick <b>Show critical path</b>: red tasks have no spare time, so any delay to them moves the finish date. The loading chart below compares hours needed with the people available; red = over capacity. Drag bars to try ideas and <b>Undo</b> to go back. <b>Save as</b> keeps your work.',el:q1('#v-tl .critchk')}),
    net:()=>({text:'Tick <b>Critical path</b>: red boxes and arrows have no spare time, so any delay to them moves the finish date. Each box shows its dates and its float (spare days). Try new links and watch the <b>Finish</b> figure at the top. <b>Save as</b> keeps your work.',el:q1('#v-net .critchk')}),
@@ -1382,25 +1478,36 @@ const GSTEPS=[
 GSTEPS.push(
   {id:'base',title:'Lock the baseline',done:()=>P.baselines.length>0,all:()=>({text:'When the plan looks right, freeze it as your yardstick: open the <b>Track</b> tab and press <b>Lock baseline…</b>. From then on the app compares what really happens with this plan.',el:UI.view==='track'?q1('#lockBase'):q1('.tab[data-v="track"]')})},
   {id:'track',title:'Record what actually happens',done:()=>P.items.some(i=>Object.values(i.steps||{}).some(o=>o&&(o.as!=null||o.af!=null))),all:()=>({text:'On the <b>Track</b> tab, press <b>Started today</b> when work begins and <b>Done today</b> when it ends (or <b>Update…</b> for other dates and % done). The finish date, the Progress figure and the S-curve on <b>Reports</b> update straight away.',el:UI.view==='track'?(q1('#trackBody [data-q]')||q1('[data-tr="all"]')):q1('.tab[data-v="track"]')})});
+let CP={};try{CP=JSON.parse(localStorage.getItem('schedulepath.coach')||'{}')||{}}catch(e){CP={}}
+function saveCP(){try{localStorage.setItem('schedulepath.coach',JSON.stringify(CP))}catch(e){}}
+function placeCoach(box){if(CP.x==null){box.style.left=box.style.top='';box.style.right=box.style.bottom='';return}const w=box.offsetWidth||300,h=box.offsetHeight||60;
+  const x=Math.max(4,Math.min(innerWidth-Math.min(w,innerWidth-8)-4,CP.x)),y=Math.max(4,Math.min(innerHeight-Math.min(h,60)-4,CP.y));box.style.left=x+'px';box.style.top=y+'px';box.style.right='auto';box.style.bottom='auto'}
+addEventListener('resize',()=>{const b=document.getElementById('coach');if(b)placeCoach(b)});
 function guideStep(){const sk=new Set(P.guide.skip||[]);return GSTEPS.findIndex(s=>!sk.has(s.id)&&!(s.done&&s.done()))}
 function renderGuide(){
   document.querySelectorAll('.coach-hl').forEach(e=>e.classList.remove('coach-hl'));let box=$('coach');
   if(!guideOn()||$('app').style.display!=='block'){if(box)box.remove();return}
   if(!box){box=document.createElement('div');box.id='coach';box.className='coach';box.setAttribute('role','status');document.body.appendChild(box);
+    box.addEventListener('pointerdown',e=>{const h=e.target.closest('.chead');if(!h||e.target.closest('button'))return;e.preventDefault();const r=box.getBoundingClientRect();const ox=e.clientX-r.left,oy=e.clientY-r.top;
+      try{h.setPointerCapture(e.pointerId)}catch(_){}const mv=ev=>{CP.x=ev.clientX-ox;CP.y=ev.clientY-oy;placeCoach(box)};const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);saveCP()};
+      h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up)});
     box.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;
       if(a==='next'){const i=guideStep();if(i>=0){P.guide.skip=[...(P.guide.skip||[]),GSTEPS[i].id]}}
       if(a==='off'){P.guide.on=false;toast('Guide off. Turn it back on in Settings.')}
       if(a==='again')P.guide.skip=[];
       if(a==='tab'){setView(b.dataset.tab);return}
+      if(a==='min'){CP.min=!CP.min;saveCP();renderGuide();return}
       saveSession();render()})}
   const i=guideStep();const dots=GSTEPS.map((s,j)=>`<i class="${i<0||j<i||(s.done&&s.done())?'on':''}"></i>`).join('');
-  if(i<0){box.innerHTML=`<div class="k">Guide · done</div><div class="dots">${dots}</div><h4>You’ve built a schedule</h4><p>Keep adding tasks, links and people, and watch the finish date and loading change. Save as keeps your work in a file.</p><div class="acts"><button class="btn sm" data-g="again">Start again</button><button class="btn sm" data-g="off">Close guide</button></div>`;return}
+  const head=t=>`<div class="chead" title="Drag to move"><span class="grip" aria-hidden="true">⠿</span><div class="k">${t}</div><button class="btn sm cmin" data-g="min" aria-label="${CP.min?'Show the guide':'Minimise the guide'}">${CP.min?'▴':'–'}</button></div>`;
+  box.classList.toggle('min',!!CP.min);placeCoach(box);
+  if(i<0){box.innerHTML=head('Guide · done')+`<div class="cbody"><div class="dots">${dots}</div><h4>You’ve built a schedule</h4><p>Keep adding tasks, links and people, and watch the finish date and loading change. Save as keeps your work in a file.</p><div class="acts"><button class="btn sm" data-g="again">Start again</button><button class="btn sm" data-g="off">Close guide</button></div></div>`;return}
   const s=GSTEPS[i];const f=s.all||s[UI.view];const v=f?f():null;const tabs=s.all?'':['tl','net','list'].map(t=>`<button class="btn sm" data-g="tab" data-tab="${t}">${{tl:'Timeline',net:'Network diagram',list:'Task list'}[t]}</button>`).join('');
   const viewName={tl:'Timeline',net:'Network diagram',list:'Task list'}[UI.view];
-  box.innerHTML=`<div class="k">Guide · step ${i+1} of ${GSTEPS.length}${v&&!s.all?' · '+viewName:''}</div><div class="dots">${dots}</div><h4>${s.title}</h4>
+  box.innerHTML=head(`Guide · step ${i+1} of ${GSTEPS.length}${v&&!s.all?' · '+viewName:''}`)+`<div class="cbody"><div class="dots">${dots}</div><h4>${s.title}</h4>
    <p>${v?v.text:'This step is done on the Timeline, Network diagram or Task list. Pick one:'}</p>
-   <div class="acts">${v?'':tabs}<button class="btn sm" data-g="next">${s.manual?'Next':'Skip this step'}</button><button class="btn sm" data-g="off">Turn off guide</button></div>`;
-  if(v&&v.el)v.el.classList.add('coach-hl')}
+   <div class="acts">${v?'':tabs}<button class="btn sm" data-g="next">${s.manual?'Next':'Skip this step'}</button><button class="btn sm" data-g="off">Turn off guide</button></div></div>`;
+  if(v&&v.el&&!CP.min)v.el.classList.add('coach-hl')}
 
 /* ============ save file ============ */
 function fileStamp(){const n=new Date();return n.toLocaleDateString('en-CA')+' '+String(n.getHours()).padStart(2,'0')+String(n.getMinutes()).padStart(2,'0')}
@@ -1477,6 +1584,7 @@ let FILEFOR='open';
 function pickFile(purpose){FILEFOR=purpose;const i=$('file');i.value='';i.accept=purpose==='merge'?'.xlsx':'.xlsx,.csv';i.click()}
 async function handleFile(f){if(!f)return;let wb;try{wb=await readAny(f)}catch(e){const m='Could not read that file: '+e.message;if($('app').style.display==='block')toast(m);else $('startErr').textContent=m;return}
   const sp=/\.xlsx$/i.test(f.name)?parseSP(wb):null;
+  if(FILEFOR==='msp'){spProjectFile(f);return}
   if(FILEFOR==='merge'){if(!sp){toast('That isn’t a Schedule Path file. Use Import list for a plain spreadsheet.');return}showMerge(normProject(sp),f.name);return}
   if(FILEFOR==='import'){showImport(wb,f.name,!!P&&$('app').style.display==='block');return}
   if(sp){loadProject(sp,f.name);return}
@@ -1488,7 +1596,7 @@ function guard(fn){if(!DIRTY){fn();return}
 function newDialog(){modal(1,`<h2>New schedule</h2><div class="row"><label style="flex:1">Name<br><input type="text" id="nwName" value="New schedule" style="width:100%"></label><label>Start<br><input type="date" id="nwStart" value="${dnToIso(nextWork(TODAY))}"></label></div>
   <label class="choice"><input type="checkbox" id="nwBC" checked> Add B.C. statutory holidays 2026–2028</label>
   <label class="choice" style="margin-top:8px"><input type="checkbox" id="nwGuide" checked> Guided mode: walk me through it step by step</label>
-  <p class="note">You start with one role (Technician) and one item type (Task). Change them under Settings and Item types.</p>
+  <p class="note">You start with one item type (Task) and no roles. A task’s hours are its length at 8 hours a day (40 h = 5 days). Add roles later, only if you want to check workload.</p>
   <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn" id="nwGo">Create</button></div>`);
   $('nwGo').onclick=()=>{const p=blankProject($('nwName').value.trim()||'New schedule',isoToDn($('nwStart').value)??TODAY);if($('nwBC').checked)BC_HOL.forEach(([d,r])=>p.cal.push({dn:isoToDn(d),reason:r}));p.guide={on:$('nwGuide').checked,skip:[]};closeM(1);loadProject(p,'')}}
 function markSaved(name){FILENAME=name;setDirty(false);saveSession();toast('Saved '+name)}
@@ -1573,12 +1681,12 @@ function mergeIn(Q,o){index();
   const rmap={};Q.roles.forEach(r=>{const e=P.roles.find(x=>x.name.toLowerCase()===r.name.toLowerCase());if(e)rmap[r.id]=e.id;else{const nid=newLocalId(P.roles,'R');P.roles.push({...r,id:nid});rmap[r.id]=nid}});
   const tmap={},smap={};Q.types.forEach(t=>{const e=P.types.find(x=>x.name.toLowerCase()===t.name.toLowerCase());smap[t.id]={};
     if(e){tmap[t.id]=e.id;t.steps.forEach(s=>{const es=e.steps.find(x=>x.name.toLowerCase()===s.name.toLowerCase());if(es)smap[t.id][s.id]=es.id});return}
-    const nid=newLocalId(P.types,'Y');P.types.push({id:nid,name:t.name,steps:t.steps.map(s=>({...s,role:rmap[s.role]||P.roles[0].id})),fields:JSON.parse(JSON.stringify(t.fields))});tmap[t.id]=nid;t.steps.forEach(s=>smap[t.id][s.id]=s.id)});
+    const nid=newLocalId(P.types,'Y');P.types.push({id:nid,name:t.name,steps:t.steps.map(s=>({...s,role:rmap[s.role]||''})),fields:JSON.parse(JSON.stringify(t.fields))});tmap[t.id]=nid;t.steps.forEach(s=>smap[t.id][s.id]=s.id)});
   const W=newId('G');P.groups.push({id:W,name:o.name,parent:'',ord:nextOrd(''),collapsed:false});taken.add(W);
   let ng=0,ni=0;
   Q.groups.forEach(g=>{const id=map[g.id];if(!id||(o.dec[g.id]&&o.dec[g.id].a==='same'))return;const par=g.parent&&map[g.parent]!==undefined?(map[g.parent]||W):W;P.groups.push({id,name:g.name,parent:par,ord:g.ord,collapsed:g.collapsed,snet:g.snet});ng++});
   Q.items.forEach(i=>{const id=map[i.id];if(!id||(o.dec[i.id]&&o.dec[i.id].a==='same'))return;const par=i.group&&map[i.group]!==undefined?(map[i.group]||W):W;
-    const steps={};Object.entries(i.steps||{}).forEach(([k,v])=>{const sk=(smap[i.type]||{})[k];if(sk)steps[sk]=v});
+    const steps={};Object.entries(i.steps||{}).forEach(([k,v])=>{const sk=(smap[i.type]||{})[k];if(sk){const o={...v};if(o.role!=null)o.role=rmap[o.role]||'';steps[sk]=o}});
     P.items.push({id,name:i.name,type:tmap[i.type]||P.types[0].id,group:par,ord:i.ord,start:i.start,notes:i.notes,steps,fields:{...i.fields}});ni++});
   index();let dropped=0;
   Q.links.forEach(l=>{const a=map[l.from],b=map[l.to];if(!a||!b||a===b){dropped++;return}if(P.links.some(x=>x.from===a&&x.to===b))return;const nl={id:newLocalId(P.links,'L'),from:a,to:b,lag:l.lag||0};if(linkProblem(a,b,[...P.links,nl])){dropped++;return}P.links.push(nl)});
@@ -1602,7 +1710,8 @@ function init(){
     $('resumeBtn').onclick=()=>{P=normProject(ses.P);FILENAME=ses.FILENAME||'';OPENK=ses.OPENK||null;OPENLOAD=ses.OPENLOAD||null;compute();if(!OPENK){OPENK=kpiSnap();OPENLOAD=loadSnap()}setDirty(!!ses.dirty);showApp();refresh()}}
   // header
   $('undo').onclick=undo;$('hNew').onclick=()=>guard(newDialog);$('hOpen').onclick=()=>guard(()=>pickFile('open'));$('saveas').onclick=saveAs;
-  $('hMsp').onclick=doProjectExport;$('hPdf').onclick=doReportPdf;
+  $('hMsp').onclick=doProjectExport;$('hMspUpd').onclick=doSpUpdate;$('repMspUpd').onclick=doSpUpdate;$('hMspImp').onclick=importSpProject;$('repMspImp').onclick=importSpProject;
+  $('trackBody').addEventListener('change',e=>{const i=e.target.closest('.trPct');if(i)setTimeout(()=>setPct(i.dataset.i,i.dataset.s,i.value),0)});$('hPdf').onclick=doReportPdf;
   const fm=$('fileMenu');$('hFile').onclick=e=>{e.stopPropagation();fm.hidden=!fm.hidden;$('hFile').setAttribute('aria-expanded',String(!fm.hidden))};fm.addEventListener('click',()=>{fm.hidden=true});document.addEventListener('click',e=>{if(!e.target.closest('.menuwrap'))fm.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')fm.hidden=true});$('repMsp').onclick=doProjectExport;$('repPdf').onclick=doReportPdf;$('levelBtn').onclick=levelDialog;$('lockBase').onclick=lockDialog;
   $('bcmp').onchange=e=>{P.bcmp=+e.target.value===P.baselines.length-1?null:+e.target.value;saveSession();render()};
   $('trTo').onchange=e=>{const d=isoToDn(e.target.value);UI.trTo=d;renderTrack()};document.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>{const v=b.dataset.tr;UI.trTo=v==='all'?99999:TODAY+(+v);renderTrack()});
@@ -1614,7 +1723,7 @@ function init(){
   $('tabs').onclick=e=>{const t=e.target.closest('.tab');if(t)setView(t.dataset.v)};
   document.querySelectorAll('.critT').forEach(c=>c.onchange=()=>{UI.crit=c.checked;render()});
   // timeline
-  $('addTask').onclick=()=>addTaskDialog();$('listAdd').onclick=()=>addTaskDialog();$('listAddG').onclick=()=>$('addGroup').click();
+  $('addTask').onclick=()=>addTaskDialog();$('addMs').onclick=()=>addMilestoneDialog();$('listAddMs').onclick=()=>addMilestoneDialog();$('nAddMs').onclick=()=>addMilestoneDialog(UI.level||'',UI.sel&&UI.sel.k==='n'?UI.sel.id:null);$('listAdd').onclick=()=>addTaskDialog();$('listAddG').onclick=()=>$('addGroup').click();
   document.addEventListener('click',e=>{if(e.target.closest('[data-firstadd]'))addTaskDialog(UI.view==='net'?UI.level:null);if(e.target.closest('[data-netadd]'))netAdd(false)});
   $('addGroup').onclick=()=>askName('New group',{group:true},(n,t,g)=>commit(()=>addGroup(n,g),`Added group ${n}`));
   $('expAll').onclick=()=>{P.groups.forEach(g=>g.collapsed=false);refresh()};$('colAll').onclick=()=>{P.groups.forEach(g=>g.collapsed=true);refresh()};
@@ -1631,7 +1740,7 @@ function init(){
   $('nTidy').onclick=()=>commit(()=>{delete P.pos[lvlKey()]},'Tidied the network diagram',true);
   $('side').addEventListener('change',sideInput);$('side').addEventListener('click',sideClick);
   // list
-  $('tlist').addEventListener('change',listChange);$('tlist').addEventListener('click',e=>{const a=e.target.closest('[data-ie]'),b=e.target.closest('[data-ge]');if(a)editItem(a.dataset.ie);if(b)editGroup(b.dataset.ge)});
+  $('tlist').addEventListener('change',listChange);$('tlist').addEventListener('click',e=>{const a=e.target.closest('[data-ie]'),b=e.target.closest('[data-ge]'),pp=e.target.closest('[data-ppk]');if(pp){const id=pp.dataset.ppk;pickPreds(id,predText(id),t=>{let err=null;commit(()=>{err=setPreds(id,t);if(err)return false},`Predecessors of ${id} set to “${t}”`);if(err)toast(err)});return}if(a)editItem(a.dataset.ie);if(b)editGroup(b.dataset.ge)});
   $('lq').oninput=e=>{UI.lq=e.target.value;renderList()};$('pasteBtn').onclick=pasteTasks;
   // modals & keys
   document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b)b.closest('.modal').classList.remove('on')});
