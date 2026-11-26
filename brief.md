@@ -1,6 +1,6 @@
-# Schedule Path — brief (Rev 0.1, 2026-11-26)
+# Schedule Path — brief (Rev 0.2, 2026-11-26)
 
-History: Rev 0.1 (2026-11-26) adds optional roles, a role picker on each step, predecessors picked by name, a + Add milestone button, a movable/minimisable guide, a % box on Track rows, the actual-effort question on Done, and the Microsoft Project import and actuals-only update export (kept in step with Install Path Rev 0.4). Rev 0 files open unchanged. Rev 0 first published to GitHub Pages on 2026-11-25. It covers the full project lifecycle: plan, estimate, resource, baseline, track, report, change control, risks and issues, and closeout.
+History: Rev 0.2 (2026-11-26) opens Install Path files, adds the two Microsoft Project export modes, quick updates from the timeline drop-down, moving a step back, % complete only once a step has started, and jumps between the timeline and the task list. Rev 0.1 (2026-11-26) adds optional roles, a role picker on each step, predecessors picked by name, a + Add milestone button, a movable/minimisable guide, a % box on Track rows, the actual-effort question on Done, and the Microsoft Project import and actuals-only update export (kept in step with Install Path Rev 0.4). Rev 0 files open unchanged. Rev 0 first published to GitHub Pages on 2026-11-25. It covers the full project lifecycle: plan, estimate, resource, baseline, track, report, change control, risks and issues, and closeout.
 
 ## What it is
 A scheduling app with two goals:
@@ -24,7 +24,7 @@ It's built for experienced schedulers (standard terms, quick controls) and for n
 ## Workflow
 1. **Start.** The opening screen shows the two goals.
    - **Make a plan:** New schedule, Import tasks, or Example project.
-   - **Track actuals:** Open a saved schedule, or Continue last session.
+   - **Track actuals:** Open a saved schedule (or an Install Path file), or Continue last session.
 2. **Plan.**
    - **Item types:** each type is a template of steps, each with a role, hours, people and a wait after it, plus extra fields.
    - **Tasks** are items of a type. Effort is in person-hours; days = hours ÷ (people × hours per day), unless you type them; 0 days makes a milestone.
@@ -65,7 +65,7 @@ It's built for experienced schedulers (standard terms, quick controls) and for n
    - Links are finish-to-start, with waits and delays as edays. Constraints are Start No Earlier Than.
    - Actual Start/Finish and % Complete are included.
    - Text1 = the fixed code (e.g. "T3 Install"); Text2 = role; Start1/Finish1 = Schedule Path's dates; Baseline Start/Finish = the compared baseline; Number1 = hours. No resources.
-   - Importing actuals back from Project is not built yet (planned, as for Install Path Rev 0.4).
+   - Two modes since Rev 0.2; see the Rev 0.2 section.
 
 ## Guided mode
 - **On by default** for a new schedule. Turn it on or off in Settings (Start the guide again is there too), or with Turn off guide on the card.
@@ -82,6 +82,25 @@ It's built for experienced schedulers (standard terms, quick controls) and for n
 ## Save file (.xlsx)
 - **Tabs read back:** Read Me, Project, Roles, Types, Steps, Fields, Groups, Items, Item Fields, Item Steps (overrides, actuals, notes, three-point estimates), Links, Calendar, Layout, Baselines, Baseline Dates, Risks, Lessons, Changes.
 - **Output only:** Status, Look-ahead, Slips, Closeout, Schedule.
+
+## Rev 0.2 (2026-11-26)
+- **Open an Install Path file.** Open (start screen, File ▾ › Open or drag and drop) recognises an Install Path data or saved file (tabs Settings, Milestones, Rows, Tags, Parts) and turns it into a new schedule. The Install Path file isn’t changed.
+  - Each row becomes a group (row comments kept as group notes). Each tag becomes a task whose code is its tag number, with the four steps **Request, Receive, Install, Engineer Reviewed**. Tags installed before the plan with no row go into “<SWBS> · installed before the plan” groups. A Milestones group holds MS-NAV, MS-FDCR (and any others) on their dates plus MS-REVIEW (review team available).
+  - Item types: “Install tag” (receipt still to plan: Request, wait 14 days, Receive, wait 7 days, Install), “Install tag (receipt date known)” (receive → install with no buffer, as Install Path does for actual, forecast or after-request receipts), and “Install tag (factory)” (no Request; linked from its delivery milestone). Install → review wait is 6 days, because Schedule Path counts waits from the day after a finish; this gives Install Path’s “7 days after”.
+  - Role “Technicians” (headcount and hours per day from Install Path). Install hours come from the part number. Install steps keep the row window (start no earlier than the row start, duration = working days in the window). Requests use Install Path’s planned dates (Tag Dates tab) or are worked back from the install start, never before the restart.
+  - Actual dates, install and review % complete, actual hours and comments come across; steps done in Install Path without a date use the status date. Item fields: Part number, SWBS, Install Path Task ID. Install Path’s change log is copied to Changes. It opens in Planning, with no baseline.
+  - Each step date has a basis, saved in a new Item Steps column “Date basis”: **fixed** for real outside dates (supplier forecasts, deliveries, review team date) or **planned** for dates worked out by the plan. A “Floor date” column holds the restart for requests not yet made.
+  - Checked against Install Path on the 2026-11-25 data file: every request, install start, install finish and review date matches for all 161 unfinished tags. Every Install Path Text1 code (1,240) appears in Schedule Path’s Project export. Tags already in progress can differ, because Schedule Path finishes in-progress work from today with the remaining share of its days.
+- **Microsoft Project export, two modes** (File ▾ and Reports). The dialog matches Install Path’s.
+  - **Let Project schedule:** every task Auto Scheduled. Each unfinished step with a role gets Work = hours, Resource Names = role (or role[n00%]) and Duration = hours ÷ (hours per day × n), with no date constraint. n is each step’s People, or “From the planned windows” = hours ÷ (hours per day × working days), rounded up, at most the pool. One resource per role on a Resources tab, with Max Units = the pool entered (default headcount). Priority per group from the earliest start of its unfinished work (1000 down in steps of 900 ÷ groups, minimum 100, ties by name); finished work and other rows get 500. Kept as Start No Earlier Than: milestone dates, fixed dates, dates on steps without a role unless marked planned, and the restart floor while it’s still ahead.
+  - **Fixed dates:** as before (every unstarted step held at its date, no resources), now with Task Mode.
+  - Summary rows of imported tags use the Install Path Task ID as Text1, as Install Path does. On the data file, all 249 install rows match Install Path’s “Let Project schedule” export (duration, work, resource, priority). One difference: Schedule Path has no step-to-milestone links, so the review team date and console deliveries go in as Start No Earlier Than on the review and receive steps (same dates). Install Path links those steps to the milestone tasks instead.
+- **% complete only once a step is in progress:** the % box shows only on started steps (Track, timeline drop-down), and in Update… it unlocks when an actual start is entered.
+- **Move a step back** (fix a mistake): ↶ Back on Track rows, in Update… and in the drop-down. Done → in progress (finish and actual hours removed), or not started for 0-day steps. In progress → not started. Logged; undoable.
+- **% box shows the real value:** each box shows that step’s own % (Schedule Path updates one step at a time, so “mixed” never appears).
+- **Quick updates from the timeline:** tap a task’s bar (a tap, not a drag) and its steps drop down under it. For each step: dates, status, Started today / Done today, % (once started), ↶ Back a step, Update… and a note. Row buttons: Show in list ↓, Details…, ✕. The task list stays for planning details. On phones the drop-down fits the screen width.
+- **Jumps:** “Show in list ↓” in the drop-down; “↑ Schedule” on each Task list row opens it on the timeline (expanding its groups).
+- Compatibility: Rev 0 and Rev 0.1 files open in Rev 0.2 with the same schedule, finish, loading, baselines, risks and changes. Rev 0.2 files open in Rev 0.1, which ignores the new columns.
 
 ## Rev 0.1 (2026-11-26)
 - Compatibility: files saved by Rev 0 open in Rev 0.1 with the same schedule, finish, loading, baselines, risks and change log (tested on three Rev 0 files).

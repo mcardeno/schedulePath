@@ -300,6 +300,11 @@ textarea{width:100%;min-height:120px}
 #start .choices{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 @media (max-width:1100px){.netwrap{grid-template-columns:minmax(0,1fr)} .netbox{height:58vh}}
 @media (max-width:700px){.grow2 .gd{display:none} .netbox{height:56vh} .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gdrop{position:sticky;left:0;border-bottom:1px solid var(--line);border-left:4px solid var(--ctl);background:var(--ctlbg);padding:8px 10px 10px;font-size:15px}
+.gdrop .dh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px} .gdrop .dh b{margin-right:auto}
+.gdrop .dt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}
+.gdrop .dt .tn{min-width:14em;flex:1 1 14em} .gdrop .dt input[type=number]{width:4.4em;min-height:34px;padding:3px 6px} .gdrop .dt input.dNote{flex:2 1 12em;min-height:34px;padding:3px 8px;font-size:15px}
+.grow2.dropon{background:var(--ctlbg)} .flash2,.flash2 td{background:var(--ctlbg)!important;outline:2px solid var(--ctl);outline-offset:-2px}
 </style>
 </head>
 <body>
@@ -315,7 +320,7 @@ textarea{width:100%;min-height:120px}
       <div class="choices"><button class="btn add" id="stOpen">Open a saved schedule</button><button class="btn" id="resumeBtn" style="display:none">Continue last session</button></div>
       <div class="note" id="resumeNote"></div></div>
   </div>
-  <p class="note">Files are read here in your browser and never uploaded. You can also drag a file onto this page.</p>
+  <p class="note">Open also reads Install Path files. Files are read here in your browser and never uploaded. You can also drag a file onto this page.</p>
   <p id="startErr" class="err"></p>
   <div id="resume" style="display:none"></div>
 </div>
@@ -418,7 +423,7 @@ textarea{width:100%;min-height:120px}
 
 <script>
 "use strict";
-const BUILD="Rev 0.1";
+const BUILD="Rev 0.2";
 /* ============ dates & calendar ============ */
 const DAY=86400000;
 const isoToDn=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?Date.UTC(+m[1],m[2]-1,+m[3])/DAY:null};
@@ -764,8 +769,8 @@ function renderTL(){
     if(r.k==='g'){const gp=M.group[r.id],x=C.gr[r.id]||{};const crit=UI.crit&&x.crit?' crit':'';
       h+=`<div class="grow2 grp" data-k="g:${esc(r.id)}"><div class="glab" style="padding-left:${pad}px"><span class="ghandle" title="Drag to move">⋮⋮</span><button class="gcar" data-car="${esc(r.id)}" aria-label="${gp.collapsed?'Expand':'Collapse'}">${gp.collapsed?'▸':'▾'}</button><span class="gn" data-edit="g:${esc(r.id)}" title="${esc(pathOf(r.id))}">${esc(gp.name)}</span><span class="gd">${x.es!=null?fmt(x.es)+' – '+fmt(x.ef):'empty'}</span></div><div class="gtrack">${x.es!=null?`<div class="gsum${crit}" data-id="${esc(r.id)}" style="left:${X(x.es)}px;width:${Math.max(6,(x.ef+1-x.es)*AX.ppd)}px" title="${esc(gp.name)} · ${fmt(x.es)} – ${fmt(x.ef)} · drag to move the whole group"></div>`:''}</div></div>`}
     else{const it=M.item[r.id],x=C.it[r.id];const b=barBox(r.id);const crit=UI.crit&&x.crit?' crit':'';
-      h+=`<div class="grow2 it" data-k="i:${esc(r.id)}"><div class="glab" style="padding-left:${pad}px"><span class="ghandle" title="Drag to move">⋮⋮</span><span class="gpad"></span><span class="gidx">${esc(r.id)}</span><span class="gn" data-edit="i:${esc(r.id)}">${esc(it.name)}</span>${riskFor(r.id).length?`<span class="rkm" title="${esc(riskFor(r.id).map(q=>q.id+' '+q.title).join('\n'))}">⚠</span>`:''}<span class="gd">${fmt(x.es)} – ${fmt(x.ef)}</span></div><div class="gtrack">${bbarHtml(r.id)}<div class="ibar${crit}${isHeld(r.id)?' held':''}" data-id="${esc(r.id)}" style="left:${b.l}px;width:${b.w}px">${segsHtml(r.id)}</div></div></div>`}}
-  h+='</div>';g.innerHTML=h;const nb=g.querySelector('.gbody');nb.scrollTop=st;
+      h+=`<div class="grow2 it${UI.drop===r.id?' dropon':''}" data-k="i:${esc(r.id)}" title="Tap the bar for quick updates"><div class="glab" style="padding-left:${pad}px"><span class="ghandle" title="Drag to move">⋮⋮</span><span class="gpad"></span><span class="gidx">${esc(r.id)}</span><span class="gn" data-edit="i:${esc(r.id)}">${esc(it.name)}</span>${riskFor(r.id).length?`<span class="rkm" title="${esc(riskFor(r.id).map(q=>q.id+' '+q.title).join('\n'))}">⚠</span>`:''}<span class="gd">${fmt(x.es)} – ${fmt(x.ef)}</span></div><div class="gtrack">${bbarHtml(r.id)}<div class="ibar${crit}${isHeld(r.id)?' held':''}" data-id="${esc(r.id)}" style="left:${b.l}px;width:${b.w}px">${segsHtml(r.id)}</div></div></div>`;if(UI.drop===r.id)h+=dropHtml(r.id)}}
+  h+='</div>';g.innerHTML=h;const nb=g.querySelector('.gbody');nb.scrollTop=st;afterTL();
   renderRoleSel();drawLoad()}
 function updateBars(){ // live update while dragging, keeps the DOM
   $('gantt').querySelectorAll('.grow2[data-k]').forEach(row=>{const k=row.dataset.k,id=k.slice(2);
@@ -827,7 +832,7 @@ function tlMove(e){if(!DRAG)return;const dd=Math.round((e.clientX-DRAG.x0)/AX.pp
   if(dd!==DRAG.dd){DRAG.dd=dd;applyDrag(dd);compute();updateBars();drawLoad();renderKpis()}
   if(DRAG.moved){const x=DRAG.isG?C.gr[DRAG.id]:C.it[DRAG.id];let t=`<b>${esc(nameOf(DRAG.id))}</b><br>${fmt(x.es)} – ${fmt(x.ef)}`;if(DRAG.stretch){const s=x.steps.find(q=>q.sid===DRAG.stretch);t=`<b>${esc(s.name)}</b><br>${s.dur} work days · ends ${fmt(s.ef)}`}dtip(e,t)}}
 function tlUp(e){if(!DRAG)return;const D=DRAG;DRAG=null;dtip(e,null);D.el.classList.remove('drag');
-  if(!D.moved||snap()===D.pre){P=JSON.parse(D.pre);refresh();return}
+  if(!D.moved||snap()===D.pre){P=JSON.parse(D.pre);if(!D.moved&&!D.isG)UI.drop=UI.drop===D.id?null:D.id;refresh();return}
   let msg;if(D.isG){const x=C.gr[D.id];msg=`Moved group ${nameOf(D.id)} to start ${fmtY(x.es)}`}
   else if(D.stretch){const s=C.it[D.id].steps.find(q=>q.sid===D.stretch);msg=`${nameOf(D.id)}: ${s.name} set to ${s.dur} work days`}
   else{const x=C.it[D.id];msg=`Moved ${D.id} ${nameOf(D.id)} to start ${fmtY(x.es)}`;const want=nextWork(D.es0+D.dd);if(x.es>want&&x.drv&&x.drv!=='manual')toast(`Held: ${nameOf(D.id)} can’t start before ${nameOf(x.drv)} allows (${fmt(x.es)}).`)}
@@ -1021,7 +1026,7 @@ function renderList(){$('listHelp').innerHTML=guideOn()?'<div class="help"><b>Co
      <td class="num">${one?`<input type="number" min="0" step="0.25" data-id="${esc(id)}" data-f="hours" value="${r1(s0.hours)}" style="width:5em">`:nf(x.hours)}</td>
      <td><input type="date" data-id="${esc(id)}" data-f="start" value="${dnToIso(x.es)}" style="min-width:0;width:9em;font-size:15px;padding:4px 6px;min-height:36px" title="${it.start!=null?'Start no earlier than '+fmtY(it.start):'As soon as possible'}"></td>
      <td>${fmt(x.ef)}</td><td class="num">${one?`<input type="number" min="0" step="1" data-id="${esc(id)}" data-f="dur" value="${s0.dur}" style="width:4em">`:wdBetween(x.es,x.ef)}</td>
-     <td class="num${x.crit?' late':''}">${x.stt==='done'?'<span class="good">done</span>':x.float}</td><td><input type="text" data-id="${esc(id)}" data-f="pred" spellcheck="false" value="${esc(predText(id))}" style="width:calc(100% - 44px)"> <button class="btn sm" data-ppk="${esc(id)}" title="Pick by name" aria-label="Pick predecessors by name">⋯</button></td><td><button class="btn sm" data-ie="${esc(id)}">Edit</button></td></tr>`});
+     <td class="num${x.crit?' late':''}">${x.stt==='done'?'<span class="good">done</span>':x.float}</td><td><input type="text" data-id="${esc(id)}" data-f="pred" spellcheck="false" value="${esc(predText(id))}" style="width:calc(100% - 44px)"> <button class="btn sm" data-ppk="${esc(id)}" title="Pick by name" aria-label="Pick predecessors by name">⋯</button></td><td style="white-space:nowrap"><button class="btn sm" data-ie="${esc(id)}">Edit</button> <button class="btn sm" data-tog="${esc(id)}" title="Show in schedule (timeline) and open its steps">↑ Schedule</button></td></tr>`});
   if(!n)h+=`<tr><td colspan="11"><div class="empty">${P.items.length?'Nothing matches the filter.':firstAddHtml()}</div></td></tr>`;
   $('tlist').innerHTML=h;fixSpell($('tlist'))}
 function listChange(e){const el=e.target;setTimeout(()=>listChangeNow(el),0)}
@@ -1222,14 +1227,14 @@ function renderTrack(){const b=BL();const rows=trackRows();const pr=progress();
   $('lockBase').textContent=P.baselines.length?'Re-baseline…':'Lock baseline…';$('trToday').textContent=fmtY(TODAY);$('trTo').value=dnToIso(UI.trTo??TODAY+14);
   const sec=(cat,title,note)=>{const rs=rows.filter(r=>r.cat===cat);if(!rs.length)return'';return`<h3 class="sect">${title} <span class="note">${rs.length} · ${note}</span></h3><div class="tablewrap"><table><tr><th>Task · step</th><th>Baseline</th><th>Now</th><th>Status</th><th></th></tr>${rs.map(r=>{const s=r.s;
     return`<tr><td><span class="gp">${esc(r.id)}</span> <b>${esc(r.it.name)}</b><div class="gp">${esc(s.name)} · ${esc((M.role[s.role]||{}).name||'')} · ${r1(s.hours)} h</div></td><td>${r.bs?fmt(r.bs[0])+' – '+fmt(r.bs[1]):'—'}</td><td>${fmt(s.s)} – ${fmt(s.ef)}${s.note?`<div class="gp">“${esc(s.note)}”</div>`:''}</td><td>${pill(r)}</td>
-     <td style="white-space:nowrap">${s.stt!=='done'&&s.dur>0?`<label class="gp"><input type="number" class="trPct" data-i="${esc(r.id)}" data-s="${esc(s.sid)}" min="0" max="100" step="5" value="${s.pct||''}" placeholder="0" style="width:4.6em" aria-label="% complete"> %</label> `:''}${s.stt==='todo'?`<button class="btn sm" data-q="start" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Started today</button> `:s.stt==='wip'?`<button class="btn sm" data-q="done" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Done today</button> `:''}<button class="btn sm" data-q="upd" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Update…</button></td></tr>`}).join('')}</table></div>`};
+     <td style="white-space:nowrap">${s.stt==='wip'&&s.dur>0?`<label class="gp"><input type="number" class="trPct" data-i="${esc(r.id)}" data-s="${esc(s.sid)}" min="0" max="100" step="5" value="${s.pct||''}" placeholder="0" style="width:4.6em" aria-label="% complete"> %</label> `:''}${s.stt==='todo'?`<button class="btn sm" data-q="start" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Started today</button> `:s.stt==='wip'?`<button class="btn sm" data-q="done" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Done today</button> `:''}${s.stt!=='todo'?`<button class="btn sm" data-q="back" data-i="${esc(r.id)}" data-s="${esc(s.sid)}" title="Fix a mistake: ${s.stt==='done'?'back to in progress':'back to not started'}">↶ Back</button> `:''}<button class="btn sm" data-q="upd" data-i="${esc(r.id)}" data-s="${esc(s.sid)}">Update…</button></td></tr>`}).join('')}</table></div>`};
   const g=guideOn()?`<div class="help"><b>How tracking works:</b> each row is one step of a task. Press <b>Started today</b> when work begins and <b>Done today</b> when it ends, or <b>Update…</b> to type other dates, a % complete (how much of the work is done), the hours it really took, and a note. Anything you don’t touch is assumed to go to plan, but work can’t be planned in the past, so steps not started yet move to today. <b>Late</b> means the baseline date has passed and it hasn’t started or finished.</div>`:'';
   $('trackBody').innerHTML=(b?'':`<div class="empty" style="margin-bottom:14px">No baseline yet. Press <b>Lock baseline…</b> to freeze today’s plan as the yardstick. You can still record actuals without one, but nothing will show as late.</div>`)+g+
    `<p class="note">Done: <b>${nf(pr.earned)} of ${nf(pr.total)} h</b> (${Math.round(pr.pct)}%)${pr.planned!=null?` · planned by today: ${nf(pr.planned)} h (${pr.total?Math.round(pr.planned/Math.max(1,b?sumBl(b):pr.total)*100):0}%)`:''} · finish now ${fmtY(C.PF)}${b?` · ${blName(b)} finish ${fmtY(b.PF)}`:''}</p>`+
    sec('late','Late','baseline date passed')+sec('wip','In progress','started, not finished')+sec('soon','Coming up',`starting by ${fmt(UI.trTo??TODAY+14)}`)+sec('done','Done','finished')+(rows.length?'':'<div class="empty">Nothing due in this window. Pick a later “Look ahead to” date.</div>')}
 const sumBl=b=>{let t=0;for(const id in b.it)t+=b.it[id].h||0;return t};
 function stepRef(id,sid){const it=P.items.find(i=>i.id===id);it.steps=it.steps||{};return it.steps[sid]=it.steps[sid]||{}}
-function quickStatus(kind,id,sid){const nm=`${id} ${nameOf(id)} · ${(C.it[id].steps.find(s=>s.sid===sid)||{}).name}`;
+function quickStatus(kind,id,sid){if(kind==='back')return stepBack(id,sid);const nm=`${id} ${nameOf(id)} · ${(C.it[id].steps.find(s=>s.sid===sid)||{}).name}`;
   if(kind==='start')commit(()=>{const o=stepRef(id,sid);o.as=TODAY},`${nm}: started ${fmtY(TODAY)}`);
   if(kind==='done'){commit(()=>{const o=stepRef(id,sid);if(o.as==null)o.as=TODAY;o.af=Math.max(TODAY,o.as);o.pct=100},`${nm}: finished ${fmtY(TODAY)}`);askEffort(id,sid)}}
 function setPct(id,sid,v){const p=Math.max(0,Math.min(100,Math.round(+v||0)));if(p>=100){quickStatus('done',id,sid);return}const s=C.it[id].steps.find(q=>q.sid===sid);
@@ -1245,11 +1250,12 @@ function askEffort(id,sid){const s=C.it[id].steps.find(q=>q.sid===sid);if(!s||!(
 function updateDialog(id,sid){const x=C.it[id];const s=x.steps.find(q=>q.sid===sid);const o=(M.item[id].steps||{})[sid]||{};
   modal(1,`<h2>${esc(nameOf(id))} · ${esc(s.name)}</h2><p class="note">${esc(id)} · planned ${r1(s.hours)} h · now ${fmt(s.s)} – ${fmt(s.ef)}</p>
    ${guideOn()?'<div class="help"><b>Actual start/finish</b>: the real dates. <b>% complete</b>: how much of the work is done (50 = half). <b>Actual hours</b>: what it really took, used to improve future estimates. Leave anything blank you don’t know.</div>':''}
-   <div class="row"><label>Actual start<br><input type="date" id="uA" value="${o.as!=null?dnToIso(o.as):''}"></label><label>% complete<br><input type="number" id="uP" min="0" max="100" step="5" value="${o.pct||''}"></label><label>Actual finish<br><input type="date" id="uF" value="${o.af!=null?dnToIso(o.af):''}"></label><label>Actual hours<br><input type="number" id="uH" min="0" step="0.25" value="${o.ah??''}" placeholder="${r1(s.hours)}"></label></div>
+   <div class="row"><label>Actual start<br><input type="date" id="uA" value="${o.as!=null?dnToIso(o.as):''}"></label><label>% complete<br><input type="number" id="uP" min="0" max="100" step="5" value="${o.pct||''}" ${o.as==null?'disabled title="Enter the actual start first: % complete applies once a step is in progress"':''}></label><label>Actual finish<br><input type="date" id="uF" value="${o.af!=null?dnToIso(o.af):''}"></label><label>Actual hours<br><input type="number" id="uH" min="0" step="0.25" value="${o.ah??''}" placeholder="${r1(s.hours)}"></label></div>
    <div class="row"><label style="flex:1">Note (why it moved, what’s blocking)<br><input type="text" id="uN" value="${esc(o.note||'')}" style="width:100%"></label></div>
-   <div class="actions"><button class="btn" id="uClr" style="margin-right:auto">Clear actuals</button><button class="btn" data-close>Cancel</button><button class="btn add" id="uGo">Save</button></div>`);
+   <div class="actions">${o.as!=null||o.af!=null?'<button class="btn" id="uBack">↶ Back a step</button>':''}<button class="btn" id="uClr" style="margin-right:auto">Clear actuals</button><button class="btn" data-close>Cancel</button><button class="btn add" id="uGo">Save</button></div>`);
+  $('uA').addEventListener('input',()=>{const has=!!$('uA').value;$('uP').disabled=!has;if(!has)$('uP').value=''});if($('uBack'))$('uBack').onclick=()=>{closeM(1);stepBack(id,sid)};
   $('uClr').onclick=()=>{closeM(1);commit(()=>{const r=stepRef(id,sid);['as','af','pct','ah','note'].forEach(k=>delete r[k])},`${id} ${s.name}: actuals cleared`)};
-  $('uGo').onclick=()=>{const a=isoToDn($('uA').value),f=isoToDn($('uF').value),p=$('uP').value===''?null:Math.max(0,Math.min(100,+$('uP').value)),h=$('uH').value===''?null:Math.max(0,+$('uH').value),n=$('uN').value.trim();
+  $('uGo').onclick=()=>{const a=isoToDn($('uA').value),f=isoToDn($('uF').value),p=$('uP').value===''||$('uP').disabled?null:Math.max(0,Math.min(100,+$('uP').value)),h=$('uH').value===''?null:Math.max(0,+$('uH').value),n=$('uN').value.trim();
     if(a!=null&&f!=null&&f<a){toast('The finish can’t be before the start.');return}if((a!=null&&a>TODAY)||(f!=null&&f>TODAY)){toast('Actual dates can’t be in the future.');return}closeM(1);const wasDone=o.af!=null;
     commit(()=>{const r=stepRef(id,sid);const set=(k,v)=>{if(v==null||v==='')delete r[k];else r[k]=v};set('as',a);set('af',f);set('pct',f!=null?100:p);set('ah',h);set('note',n)},
       `${id} ${s.name}: ${[a!=null?'started '+fmt(a):'',f!=null?'finished '+fmt(f):p!=null?p+'% complete':'',h!=null?h+' h actual':'',n?'“'+n+'”':''].filter(Boolean).join(', ')||'status updated'}`);if(f!=null&&!wasDone&&h==null)askEffort(id,sid)}}
@@ -1331,25 +1337,38 @@ function level(mode){compute();const cap={};P.roles.forEach(r=>cap[r.id]=(+r.cou
   return moved}
 
 /* ============ Microsoft Project export ============ */
-function buildProjectXlsx(){const D='d',T='s',N='n';const out=[];const add=o=>{out.push(o);return out.length};const b=BL();const startRow={},finRow={},finLag={};
-  walkAll((k,d)=>{const lvl=d+1;if(k.k==='g'){const r=add({name:nameOf(k.id),lvl,t1:k.id});startRow[k.id]=finRow[k.id]=r;finLag[k.id]=0;const g=M.group[k.id];if(g.snet!=null)Object.assign(out[r-1],{ct:'Start No Earlier Than',cd:g.snet});return}
-    const it=M.item[k.id],x=C.it[k.id];const bi=b&&b.it[k.id];const multi=x.steps.length>1;let first=null,prev=null,prevWait=0;
-    const stepRow=(s,l,name,t1)=>{const bs=bi&&bi.st[s.sid];const snet=(s===x.steps[0]&&it.start!=null)?it.start:s.snet;
-      return add({name,lvl:l,dur:s.dur+'d',ms:s.dur===0?'Yes':'No',ct:s.stt==='todo'&&snet!=null?'Start No Earlier Than':null,cd:s.stt==='todo'?snet:null,as:s.as??(s.stt==='done'?s.s:null),af:s.af,pc:s.stt==='done'?100:s.stt==='wip'?Math.round(s.pct):0,t1,s1:s.s,f1:s.ef,bs:bs?bs[0]:null,bf:bs?bs[1]:null,work:s.hours,t2:(M.role[s.role]||{}).name||'',notes:[s.note,s===x.steps[0]?it.notes:''].filter(Boolean).join(' · ')})};
-    if(multi){const sumR=add({name:`${k.id} ${it.name}`,lvl,t1:k.id,bs:bi?bi.es:null,bf:bi?bi.ef:null});x.steps.forEach((s,j)=>{const r=stepRow(s,lvl+1,s.name,`${k.id} ${s.name}`);if(prev)out[r-1].pr=`${prev}FS${prevWait?'+'+prevWait+' edays':''}`;if(!first)first=r;prev=r;prevWait=s.wait});startRow[k.id]=first;finRow[k.id]=prev;finLag[k.id]=prevWait;void sumR}
+function buildProjectXlsx(opt){opt=opt||{mode:'fixed'};const sched=opt.mode==='sched';const pool=opt.pool||{};const win=opt.crewMode==='win';const PR=sched?groupPriorities():null;const usedR=new Set();const crews=[];
+  const D='d',T='s',N='n';const out=[];const add=o=>{out.push(o);return out.length};const b=BL();const startRow={},finRow={},finLag={};
+  const ipF=ty=>{const f=((M.type[ty]||{}).fields||[]).find(f=>f.label==='Install Path Task ID');return f?f.id:null};
+  walkAll((k,d)=>{const lvl=d+1;if(k.k==='g'){const r=add({name:nameOf(k.id),lvl,t1:k.id,grp:1});startRow[k.id]=finRow[k.id]=r;finLag[k.id]=0;const g=M.group[k.id];if(g.snet!=null&&!sched)Object.assign(out[r-1],{ct:'Start No Earlier Than',cd:g.snet});return}
+    const it=M.item[k.id],x=C.it[k.id];const bi=b&&b.it[k.id];const multi=x.steps.length>1;const isMs=x.steps.length===1&&x.steps[0].dur===0;const pri=sched&&workStart(k.id)!=null?PR.of(k.id):null;let first=null,prev=null,prevWait=0;
+    const stepRow=(s,l,name,t1)=>{const bs=bi&&bi.st[s.sid];const o=(it.steps||{})[s.sid]||{};const isFirst=s===x.steps[0];const role=s.role?M.role[s.role]:null;const useRes=sched&&s.stt!=='done'&&!!role&&s.hours>0;
+      let snet;if(!sched)snet=(isFirst&&it.start!=null)?it.start:s.snet;else if(useRes)snet=null;else{snet=(isFirst&&it.start!=null&&isMs)?it.start:(o.auto?null:s.snet);if(o.fl!=null&&o.fl>TODAY)snet=snet==null?o.fl:Math.max(snet,o.fl)}
+      let crew=s.crew;if(useRes&&win){const wd=Math.max(1,s.dur||wdBetween(s.s,s.ef));crew=Math.min(pool[role.id]||Math.max(1,+role.count||1),Math.max(1,Math.ceil(s.hours/((+role.hpd||8)*wd)-1e-9)))}if(useRes){usedR.add(role.id);crews.push(crew)}
+      const dur=sched&&s.stt!=='done'&&role?Math.max(1,Math.ceil(s.hours/((+role.hpd||8)*crew)-1e-9)):s.dur;
+      return add({name,lvl:l,dur:dur+'d',ms:s.dur===0?'Yes':'No',ct:s.stt==='todo'&&snet!=null?'Start No Earlier Than':null,cd:s.stt==='todo'?snet:null,as:s.as??(s.stt==='done'?s.s:null),af:s.af,pc:s.stt==='done'?100:s.stt==='wip'?Math.round(s.pct):0,t1,s1:s.s,f1:s.ef,bs:bs?bs[0]:null,bf:bs?bs[1]:null,work:s.hours,t2:(role||{}).name||'',notes:[s.note,s===x.steps[0]?it.notes:''].filter(Boolean).join(' · '),wk:useRes?r1(s.hours)+'h':null,res:useRes?(crew>1?`${role.name}[${crew*100}%]`:role.name):null,pri})};
+    if(multi){const f=ipF(it.type);add({name:`${k.id} ${it.name}`,lvl,t1:(f&&(it.fields||{})[f])||k.id,bs:bi?bi.es:null,bf:bi?bi.ef:null,pri});x.steps.forEach(s=>{const r=stepRow(s,lvl+1,s.name,`${k.id} ${s.name}`);if(prev)out[r-1].pr=`${prev}FS${prevWait?'+'+prevWait+' edays':''}`;if(!first)first=r;prev=r;prevWait=s.wait});startRow[k.id]=first;finRow[k.id]=prev;finLag[k.id]=prevWait}
     else{const r=stepRow(x.steps[0],lvl,`${k.id} ${it.name}`,k.id);startRow[k.id]=finRow[k.id]=r;finLag[k.id]=x.steps[0].wait}});
   P.links.forEach(l=>{if(C.dropped.has(l.id))return;const a=finRow[l.from],t=startRow[l.to];if(!a||!t)return;const lag=(l.lag||0)+(finLag[l.from]||0);const o=out[t-1];o.pr=(o.pr?o.pr+',':'')+`${a}FS${lag?'+'+lag+' edays':''}`});
-  const cols=[{h:'ID',w:6,t:N},{h:'Name',w:46,t:T},{h:'Outline Level',w:8,t:N},{h:'Duration',w:10,t:T},{h:'Predecessors',w:24,t:T},{h:'Constraint Type',w:20,t:T},{h:'Constraint Date',w:13,t:D},{h:'Actual Start',w:12,t:D},{h:'Actual Finish',w:12,t:D},{h:'% Complete',w:9,t:N},{h:'Milestone',w:9,t:T},{h:'Text1',w:24,t:T},{h:'Text2',w:16,t:T},{h:'Start1',w:12,t:D},{h:'Finish1',w:12,t:D},{h:'Baseline Start',w:12,t:D},{h:'Baseline Finish',w:12,t:D},{h:'Number1',w:9,t:N},{h:'Notes',w:40,t:T}];
-  const rows=out.map((o,i)=>[i+1,o.name,o.lvl,o.dur??null,o.pr||null,o.ct||null,o.cd??null,o.as??null,o.af??null,o.pc??null,o.ms||null,o.t1||null,o.t2||null,o.s1??null,o.f1??null,o.bs??null,o.bf??null,o.work??null,o.notes||null]);
-  const readme=[['Microsoft Project export',`Made by Schedule Path ${BUILD} on ${stamp()} from “${P.name}”. ${out.length} rows.`],
+  const cols=[{h:'ID',w:6,t:N},{h:'Name',w:46,t:T},{h:'Outline Level',w:8,t:N},{h:'Task Mode',w:14,t:T},{h:'Duration',w:10,t:T},...(sched?[{h:'Work',w:9,t:T},{h:'Resource Names',w:20,t:T},{h:'Priority',w:8,t:N}]:[]),{h:'Predecessors',w:24,t:T},{h:'Constraint Type',w:20,t:T},{h:'Constraint Date',w:13,t:D},{h:'Actual Start',w:12,t:D},{h:'Actual Finish',w:12,t:D},{h:'% Complete',w:9,t:N},{h:'Milestone',w:9,t:T},{h:'Text1',w:24,t:T},{h:'Text2',w:16,t:T},{h:'Start1',w:12,t:D},{h:'Finish1',w:12,t:D},{h:'Baseline Start',w:12,t:D},{h:'Baseline Finish',w:12,t:D},{h:'Number1',w:9,t:N},{h:'Notes',w:40,t:T}];
+  const rows=out.map((o,i)=>[i+1,o.name,o.lvl,'Auto Scheduled',o.dur??null,...(sched?[o.wk||null,o.res||null,o.pri??(o.grp?null:500)]:[]),o.pr||null,o.ct||null,o.cd??null,o.as??null,o.af??null,o.pc??null,o.ms||null,o.t1||null,o.t2||null,o.s1??null,o.f1??null,o.bs??null,o.bf??null,o.work??null,o.notes||null]);
+  const cal={name:'Calendar',cols:[{h:'Non-working date',w:16,t:D},{h:'Reason',w:40,t:T}],rows:[...P.cal].sort((a,b)=>a.dn-b.dn).map(c=>[c.dn,c.reason])};
+  const common=[['Structure','Outline levels follow the groups. A task with several steps is a summary row with one row per step. Text1 holds the fixed code (e.g. “T3 Install”, or the tag number for an Install Path file) so later updates can be matched.'],
+    ['Links','Predecessors are finish-to-start. Waits and link delays are calendar days (“edays”). Links to or from a group are links to its summary row.'],
+    ['Reference fields','Start1/Finish1 = Schedule Path’s current dates (for comparison). Baseline Start/Finish = the compared Schedule Path baseline'+(b?` (${blName(b)}, ${b.when})`:' (none locked yet)')+'. Text2 = the role; Number1 = the step’s hours. Actual Start/Finish and % Complete carry the tracked actuals.'],
+    ['Task Mode','Every task is “Auto Scheduled”, so Project calculates dates.']];
+  if(sched){const roles=[...usedR].map(id=>M.role[id]);
+    const readme=[['Microsoft Project export: Let Project schedule',`Made by Schedule Path ${BUILD} on ${stamp()} from “${P.name}”, status date ${fmtY(TODAY)}. ${out.length} rows. Project works out durations and the finish date from the links, the work hours and the resources; levelling then spreads the work so nobody is overloaded.`],
+      ['How to import','File > Open > this .xlsx > Import Wizard > New map > As a new project > tick BOTH Tasks and Resources > Tasks from sheet “Tasks”, Resources from sheet “Resources” > ID (not mapped) > Finish. Then add the Calendar tab’s dates as non-working time (project start '+fmtY(P.start)+'), set the status date, reschedule uncompleted work after the status date, and run Level All with leveling order “Priority, Standard”. If Project refuses the file: File > Options > Trust Center > Trust Center Settings > Legacy Formats > allow.'],
+      ['Fixed dates kept','Only real outside dates are fixed (Start No Earlier Than): milestones, dates marked fixed (supplier forecasts, deliveries, the review team date) and dates you typed on steps that have no role'+(P.items.some(i=>Object.values(i.steps||{}).some(o=>o&&o.fl!=null&&o.fl>TODAY))?', and no request before the restart':'')+'. Work steps (with a role and hours) and planned dates have none; Project schedules them.'],
+      ['Work and resources',roles.length?`Each unfinished work step has Work = its hours and Resource Names = its role${win?' at n00%, where n = people worked out from its Schedule Path window: hours ÷ (hours per day × working days), rounded up, at most the pool':' at n00%, where n = the step’s People'} (${crews.filter(c=>c>1).length} of ${crews.length} steps have more than 1; the most is ${Math.max(1,...crews)}). Its Duration = hours ÷ (hours per day × n). The Resources tab creates ${roles.map(r=>`“${r.name}” (Max Units ${(pool[r.id]||Math.max(1,+r.count||1))*100}%)`).join(', ')}. Change Max Units in Project’s Resource Sheet to try another crew size.`:'No unfinished work step has a role, so no resources were created.'],
+      ['Priority',`Levelling decides who goes first by the Priority field. Each group (or a task outside any group) gets a number from its earliest start here, earliest = 1000, then down in steps of ${PR.step}; ties go in name order. Tasks in a group share its number. Finished work and other rows are 500 (Project’s default).`],...common];
+    return writeXlsx([{name:'Read Me',cols:[{h:'Schedule Path',w:28,t:T},{h:'',w:120,t:T}],rows:readme},{name:'Tasks',cols,rows},{name:'Resources',cols:[{h:'Name',w:18,t:T},{h:'Type',w:8,t:T},{h:'Initials',w:8,t:T},{h:'Max Units',w:10,t:T},{h:'Base Calendar',w:14,t:T}],rows:roles.map(r=>[r.name,'Work',r.name.replace(/[^A-Za-z]/g,'').slice(0,4).toUpperCase()||'RES',`${(pool[r.id]||Math.max(1,+r.count||1))*100}%`,'Standard'])},cal])}
+  const readme=[['Microsoft Project export: Fixed dates',`Made by Schedule Path ${BUILD} on ${stamp()} from “${P.name}”. ${out.length} rows.`],
     ['How to import','In Microsoft Project (desktop 2016 or newer, or Project for Microsoft 365): File > Open, choose this .xlsx and follow the Import Wizard: New map > As a new project > Tasks > source sheet “Tasks”. The column names match Project’s fields; set ID to (not mapped) > Finish. If Project refuses the file: File > Options > Trust Center > Trust Center Settings > Legacy Formats > allow.'],
     ['Calendar','Project can’t read holidays from Excel. Set Project > Change Working Time to a 5-day week and add every date on the “Calendar” tab as an exception. Project start: '+fmtY(P.start)+'.'],
-    ['Structure','Outline levels follow the groups. A task with several steps is a summary row with one row per step. Text1 holds the fixed Schedule Path code (e.g. “T3 Install”) so later updates can be matched.'],
-    ['Links','Predecessors are finish-to-start. Waits and link delays are calendar days (“edays”). Links to or from a group are links to its summary row.'],
-    ['Dates','Start1/Finish1 = Schedule Path’s current dates. Baseline Start/Finish = the compared Schedule Path baseline'+(b?` (${blName(b)}, ${b.when})`:' (none locked yet)')+'. Actual Start/Finish and % Complete carry the tracked actuals. Moved or held tasks have Start No Earlier Than constraints.'],
-    ['Resources','Text2 = the role that does the step; Number1 = the step’s hours. Resources aren’t created; don’t run automatic levelling.']];
-  return writeXlsx([{name:'Read Me',cols:[{h:'Schedule Path',w:28,t:T},{h:'',w:120,t:T}],rows:readme},{name:'Tasks',cols,rows},{name:'Calendar',cols:[{h:'Non-working date',w:16,t:D},{h:'Reason',w:40,t:T}],rows:[...P.cal].sort((a,b)=>a.dn-b.dn).map(c=>[c.dn,c.reason])}])}
-async function doProjectExport(){compute();try{if(await dlBlob(buildProjectXlsx(),`${safeName(P.name)} - MS Project Import - ${fileStamp()}.xlsx`))toast('Microsoft Project file ready')}catch(e){console.error(e);toast('Export failed: '+e.message)}}
+    ['Dates','Every unstarted step is held at its Schedule Path start (Start No Earlier Than), so Project shows the same dates as here. Resources aren’t created; don’t run automatic levelling.'],...common];
+  return writeXlsx([{name:'Read Me',cols:[{h:'Schedule Path',w:28,t:T},{h:'',w:120,t:T}],rows:readme},{name:'Tasks',cols,rows},cal])}
 
 /* ============ Microsoft Project: import and update export ============ */
 function anyDate(v){if(v==null||v==='')return null;if(typeof v==='number')return toDn(v);let s=String(v).trim();if(!s||/^(NA|N\/A|—|-)$/i.test(s))return null;
@@ -1509,6 +1528,110 @@ function renderGuide(){
    <div class="acts">${v?'':tabs}<button class="btn sm" data-g="next">${s.manual?'Next':'Skip this step'}</button><button class="btn sm" data-g="off">Turn off guide</button></div></div>`;
   if(v&&v.el&&!CP.min)v.el.classList.add('coach-hl')}
 
+/* ============ Rev 0.2: open an Install Path file ============ */
+function isIPBook(wb){const has=n=>Object.keys(wb).some(x=>x.toLowerCase()===n.toLowerCase());return['Settings','Milestones','Rows','Tags','Parts'].every(has)&&!has('Items')}
+function ipToProject(wb,fname){const get=n=>{const k=Object.keys(wb).find(x=>x.toLowerCase()===n.toLowerCase());return k?rowsOf(wb[k]):[]};
+  const SK={'Plan':'plan','Status date':'sd','Technicians':'techs','Hours per technician per day':'hpd','Request to receipt (days)':'lead','Receipt before install (days)':'buffer','Review after install (days)':'revGap','Review team available':'revFloor','Restart':'restart','Review duration (days)':'revDur'};
+  const st={plan:'Installation schedule',techs:4,hpd:8,lead:14,buffer:7,revGap:7,revFloor:isoToDn('2027-05-03'),restart:isoToDn('2027-01-11'),revDur:1,sd:null};
+  get('Settings').forEach(r=>{const k=SK[toStr(r.Setting)];if(!k)return;const v=r.Value;const x=['sd','revFloor','restart'].includes(k)?toDn(v):k==='plan'?toStr(v):toNum(v);if(x!=null&&x!=='')st[k]=x});
+  const asOf=Math.min(TODAY,st.sd??TODAY);const calIn=get('Calendar').map(r=>({dn:toDn(r.Date),reason:toStr(r.Reason)})).filter(c=>c.dn!=null);HOL=new Set(calIn.map(c=>c.dn));
+  const ms={};get('Milestones').forEach(r=>{const id=toStr(r.ID);if(id)ms[id]={id,name:toStr(r.Milestone)||id,date:toDn(r.Date)??toDn(r['Baseline Date'])}});
+  const rows=get('Rows').filter(r=>toStr(r['Row ID'])).map(r=>({id:toStr(r['Row ID']),name:toStr(r.Row),swbs:toStr(r.SWBS),ms:toStr(r.Milestone),start:toDn(r.Start)??toDn(r['Baseline Start']),finish:toDn(r.Finish)??toDn(r['Baseline Finish']),comment:toStr(r.Comment)}));
+  const rowOf={};rows.forEach(r=>rowOf[r.id]=r);
+  const parts={};get('Parts').forEach(r=>{const pn=toStr(r['Part Number']);if(pn)parts[pn]=toNum(r.Hours)??toNum(r['Baseline Hours'])??0});
+  const normS=s=>{s=toStr(s);if(/^ins(t)?alled$/i.test(s))return'Installed';return['Not Started','Requested','WIP','Installed'].find(x=>x.toLowerCase()===s.toLowerCase())||'Not Started'};
+  const tags=get('Tags').filter(r=>toStr(r.Tag)).map((r,i)=>({tid:toStr(r['Task ID'])||('T'+String(i+1).padStart(3,'0')),tag:toStr(r.Tag),name:toStr(r['Tag Name']),swbs:toStr(r.SWBS),part:toStr(r['Part Number']),row:toStr(r['Row ID']),status:normS(r.Status),req:toDn(r['Requested (Actual)']),recv:toDn(r['Received (Actual)']),inst:toDn(r['Installed (Actual)']),rev:toDn(r['Engineer Reviewed (Actual)']),fReq:toDn(r['Requested (Forecast)']),fRecv:toDn(r['Received (Forecast)']),fRev:toDn(r['Engineer Reviewed (Forecast)']),oStart:toDn(r['Original Planned Start']),oFinish:toDn(r['Original Planned Finish']),comment:toStr(r.Comment),ist:toDn(r['Install Started (Actual)']),pct:Math.max(0,Math.min(99,toNum(r['Install % Complete'])||0)),revPct:Math.max(0,Math.min(99,toNum(r['Review % Complete'])||0)),ah:toNum(r['Actual Hours'])}));
+  if(!tags.length)throw new Error('This Install Path file has no tags.');
+  const TD={};get('Tag Dates').forEach(r=>{const t=toStr(r.Tag);if(t)TD[t]={req:toDn(r.Request),recv:toDn(r.Receipt),is:toDn(r['Install Start']),rv:toDn(r['Engineer Reviewed'])}});
+  const gapW=Math.max(0,Math.round(st.revGap)-1);// Schedule Path waits count from the day after a finish
+  const fields=[{id:'F1',label:'Part number'},{id:'F2',label:'SWBS'},{id:'F3',label:'Install Path Task ID'}];
+  const p={name:st.plan||'Installation schedule',start:null,cal:calIn,
+    roles:[{id:'R1',name:'Technicians',count:Math.max(1,Math.round(st.techs||4)),hpd:st.hpd||8}],
+    types:[{id:'Y1',name:'Install tag',steps:[{id:'S1',name:'Request',role:'',hours:0,crew:1,wait:st.lead},{id:'S2',name:'Receive',role:'',hours:0,crew:1,wait:st.buffer},{id:'S3',name:'Install',role:'R1',hours:8,crew:1,wait:gapW},{id:'S4',name:'Engineer Reviewed',role:'',hours:0,crew:1,wait:0}],fields:fields.map(f=>({...f}))},
+      {id:'Y4',name:'Install tag (receipt date known)',steps:[{id:'S1',name:'Request',role:'',hours:0,crew:1,wait:st.lead},{id:'S2',name:'Receive',role:'',hours:0,crew:1,wait:0},{id:'S3',name:'Install',role:'R1',hours:8,crew:1,wait:gapW},{id:'S4',name:'Engineer Reviewed',role:'',hours:0,crew:1,wait:0}],fields:fields.map(f=>({...f}))},
+      {id:'Y2',name:'Install tag (factory)',steps:[{id:'S2',name:'Receive',role:'',hours:0,crew:1,wait:0},{id:'S3',name:'Install',role:'R1',hours:8,crew:1,wait:gapW},{id:'S4',name:'Engineer Reviewed',role:'',hours:0,crew:1,wait:0}],fields:fields.map(f=>({...f}))},
+      {id:'Y3',name:'Milestone',steps:[{id:'S1',name:'Milestone',role:'',hours:0,crew:1,wait:0}],fields:[]}],
+    groups:[{id:'GMS',name:'Milestones',parent:'',ord:0}],items:[],links:[],pos:{},changes:[],guide:{on:false,skip:[]},baselines:[],risks:[],lessons:[]};
+  const safe=s=>String(s).replace(/[^A-Za-z0-9_.\-]/g,'_');const used=new Set(['GMS']);const uniq=s=>{let x=safe(s)||'X',n=1;while(used.has(x))x=safe(s)+'_'+(++n);used.add(x);return x};
+  rows.forEach((r,i)=>{r.gid=uniq(r.id);p.groups.push({id:r.gid,name:r.name||r.id,parent:'',ord:i+1,notes:r.comment})});
+  const msItem={};let ord=0;
+  for(const m of Object.values(ms)){const id=uniq('MS-'+m.id);msItem[m.id]=id;p.items.push({id,name:'Milestone: '+(m.id==='NAV'&&!/console/i.test(m.name)?'Nav consoles delivered':m.name),type:'Y3',group:'GMS',ord:ord++,start:m.date,notes:'',steps:{S1:{dur:0}},fields:{}})}
+  if(st.revFloor!=null)p.items.push({id:uniq('MS-REVIEW'),name:'Milestone: Review team available',type:'Y3',group:'GMS',ord:ord++,start:st.revFloor,notes:'',steps:{S1:{dur:0}},fields:{}});
+  const xg={};let gx=0,renamed=0,assumed=0;const dates=[];
+  const byTag=[...tags].sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}));
+  for(const t of byTag){const r=rowOf[t.row];const inst=t.status==='Installed';const factory=!!(r&&r.ms)&&t.req==null;
+    let grp;if(r)grp=r.gid;else{const k=t.swbs||'Installed';if(!xg[k]){xg[k]=uniq('GX'+(++gx));p.groups.push({id:xg[k],name:(k.replace(/\s*\(.*\)$/,''))+' · installed before the plan',parent:'',ord:rows.length+gx})}grp=xg[k]}
+    const id=uniq(t.tag);if(id!==t.tag)renamed++;const td=TD[t.tag]||{};const S={};
+    const recvDone=t.recv!=null||inst||t.status==='WIP',reqDone=t.req!=null||recvDone||t.status==='Requested';
+    const actual=(v,...alt)=>{let d=v;for(const a of alt)if(d==null)d=a;if(d==null){d=asOf;assumed++}return d};
+    const rStart=r?nextWork(r.start):null,rDur=r?Math.max(1,wdBetween(r.start,r.finish)):null;
+    if(!factory){const o={dur:0};if(reqDone){o.as=o.af=actual(t.req,t.recv,t.inst)}else if(t.fReq!=null){o.start=t.fReq;o.fx=1}else{let req=td.req;if(req==null&&rStart!=null){const recv=prevWork(rStart-st.buffer);req=prevWork(recv-st.lead)}if(st.restart!=null&&(req==null||req<st.restart))req=st.restart;if(req!=null){o.start=req;o.auto=1}if(st.restart!=null&&st.restart>asOf)o.fl=st.restart}S.S1=o}
+    const known=recvDone||t.fRecv!=null||!!(r&&r.ms&&ms[r.ms])||reqDone||t.fReq!=null;
+    {const o={dur:0};if(recvDone){o.as=o.af=actual(t.recv,t.inst)}else if(t.fRecv!=null){o.start=t.fRecv;o.fx=1}else if(r&&r.ms&&ms[r.ms]){o.start=ms[r.ms].date;o.fx=1}else if(known){const rq=reqDone?(S.S1&&S.S1.af):t.fReq;if(rq!=null&&st.restart!=null&&st.restart>rq+st.lead){o.start=nextWork(st.restart);o.auto=1}}S.S2=o}
+    {const o={hours:parts[t.part]??0};if(inst){o.af=t.inst;o.as=t.ist!=null&&t.ist<=t.inst?t.ist:t.inst;if(t.oStart!=null&&t.oFinish!=null)o.dur=Math.max(1,wdBetween(t.oStart,t.oFinish));if(t.ah!=null)o.ah=t.ah}
+      else{if(rDur!=null)o.dur=rDur;const s0=td.is??rStart;if(s0!=null){o.start=s0;o.auto=1}if(t.pct>0){o.pct=t.pct;o.as=t.ist??Math.min(asOf,s0??asOf)}}
+      S.S3=o}
+    {const o={dur:Math.max(0,Math.round(st.revDur||0))};if(t.rev!=null){o.as=o.af=t.rev}else{if(t.fRev!=null){o.start=t.fRev;o.fx=1}else if(st.revFloor!=null){o.start=st.revFloor;o.fx=1}if(t.revPct>0){o.pct=t.revPct;o.as=asOf}}S.S4=o}
+    for(const o of Object.values(S))for(const k of['as','af','start'])if(o[k]!=null)dates.push(o[k]);if(rStart!=null)dates.push(rStart);
+    p.items.push({id,name:t.name||t.tag,type:factory?'Y2':known?'Y4':'Y1',group:grp,ord:ord++,start:null,notes:t.comment,steps:S,fields:{F1:t.part,F2:t.swbs,F3:t.tid}});
+    if(factory&&msItem[r.ms])p.links.push({id:'L'+(p.links.length+1),from:msItem[r.ms],to:id,lag:0})}
+  p.start=nextWork(Math.min(...dates,asOf));
+  get('Changes').forEach(r=>{const a=[toStr(r.Action),toStr(r.Item),toStr(r.Field)].filter(Boolean).join(' · ');const ft=(toStr(r.From)||toStr(r.To))?`: ${toStr(r.From)} → ${toStr(r.To)}`:'';p.changes.push({when:toStr(r.When),what:`Install Path · ${a}${ft}${toStr(r.Comment)?' (“'+toStr(r.Comment)+'”)':''}`})});
+  const info={tags:tags.length,rows:rows.length,ms:Object.keys(ms).length+(st.revFloor!=null?1:0),factory:p.items.filter(i=>i.type==='Y2').length,installed:tags.filter(t=>t.status==='Installed').length,renamed,assumed,td:Object.keys(TD).length>0,changes:p.changes.length};
+  p.changes.push({when:stamp(),what:`Opened from Install Path file ${fname}: ${info.tags} tags in ${info.rows} rows, ${info.ms} milestones`});
+  return{p,info}}
+function openIPBook(wb,fname){let r;try{r=ipToProject(wb,fname)}catch(e){console.error(e);const m='Could not read that Install Path file: '+e.message;if($('app').style.display==='block')toast(m);else $('startErr').textContent=m;return}
+  loadProject(r.p,fname);const i=r.info;
+  modal(1,`<h2>Opened an Install Path file</h2><p>${i.tags} tags (${i.installed} already installed) in ${i.rows} rows, plus ${i.ms} milestones.</p>
+   <ul class="note" style="padding-left:18px;line-height:1.5"><li>Each row is a group; each tag is a task coded with its tag number, with the four steps Request, Receive, Install and Engineer Reviewed (${i.factory} factory tags have no Request). As in Install Path, the receipt buffer before an install applies only to receipts that are still to be planned; a known receipt date (actual, supplier forecast or delivery) holds the install to that date.</li><li>Text1 codes in the Project export match Install Path’s (“420.01-E0001 Install”, MS-NAV, MS-FDCR, MS-REVIEW), so your coworker’s Project file still matches.</li><li>Install hours come from the part numbers; technicians are one role (“Technicians”). Install steps keep their row windows; requests ${i.td?'use Install Path’s planned dates':'are worked back from the install start'}, and no request goes before the restart.</li><li>Actual dates, % complete, actual hours and comments come across; the Install Path change log is kept on Changes (${i.changes} entries).</li>${i.assumed?`<li>${i.assumed} step(s) were marked done without a date in Install Path; they use the status date.</li>`:''}${i.renamed?`<li>${i.renamed} tag number(s) had characters codes can’t hold and were changed slightly.</li>`:''}<li>It opens in Planning. Lock the baseline on Track when ready. Save as makes a Schedule Path file; the Install Path file isn’t changed.</li></ul>
+   <div class="actions"><button class="btn add" data-close>OK</button></div>`)}
+
+/* ============ Rev 0.2: step back, quick updates, jumps ============ */
+function stepBack(id,sid){const it=M.item[id];const o=(it.steps||{})[sid];const s=C.it[id].steps.find(q=>q.sid===sid);if(!o||!s)return;const nm=`${id} ${nameOf(id)} · ${s.name}`;
+  if(o.af!=null&&s.dur===0)commit(()=>{const r=stepRef(id,sid);['as','af','pct','ah'].forEach(k=>delete r[k])},`${nm}: moved back to not started (done ${fmt(o.af)} removed)`);
+  else if(o.af!=null)commit(()=>{const r=stepRef(id,sid);delete r.af;delete r.ah;if(r.pct>=100)delete r.pct;if(r.as==null)r.as=Math.min(TODAY,s.s)},`${nm}: moved back to in progress (finish ${fmt(o.af)} removed)`);
+  else if(o.as!=null)commit(()=>{const r=stepRef(id,sid);delete r.as;delete r.pct},`${nm}: moved back to not started`);
+  else toast('This step hasn’t started, so there’s nothing to move back.')}
+function stPill(s){return s.stt==='done'?`<span class="pill ok">Done ${fmt(s.af)}</span>`:s.stt==='wip'?`<span class="pill">In progress · ${Math.round(s.pct)}%</span>`:'<span class="pill">Not started</span>'}
+function dropHtml(id){const it=M.item[id],x=C.it[id];if(!it||!x)return'';
+  let h=`<div class="gdrop" data-drop="${esc(id)}"><div class="dh"><b>${esc(id)} ${esc(it.name)} · ${fmt(x.es)} – ${fmt(x.ef)}</b><button class="btn sm" data-dq="list">Show in list ↓</button><button class="btn sm" data-dq="edit">Details…</button><button class="btn sm" data-dq="close" aria-label="Close">✕</button></div>`;
+  for(const s of x.steps){const o=(it.steps||{})[s.sid]||{};
+    h+=`<div class="dt" data-s="${esc(s.sid)}"><span class="tn"><b>${esc(s.name)}</b> <span class="gp">${esc((M.role[s.role]||{}).name||'')}${s.hours?' · '+r1(s.hours)+' h':''} · ${s.dur===0?fmt(s.s):fmt(s.s)+' – '+fmt(s.ef)}</span> ${stPill(s)}</span>
+      ${s.stt==='wip'&&s.dur>0?`<label class="gp"><input type="number" class="dPct" min="0" max="100" step="5" value="${Math.round(s.pct)||''}" placeholder="0" aria-label="% complete"> %</label>`:''}
+      ${s.stt==='todo'&&s.dur>0?`<button class="btn sm" data-dq="start">Started today</button>`:''}${s.stt==='wip'||(s.stt==='todo'&&s.dur===0)?`<button class="btn sm" data-dq="done">Done today</button>`:''}
+      ${s.stt!=='todo'?`<button class="btn sm" data-dq="back" title="Fix a mistake: ${s.stt==='done'&&s.dur>0?'back to in progress':'back to not started'}">↶ Back a step</button>`:''}
+      <button class="btn sm" data-dq="upd">Update…</button>
+      <input type="text" class="dNote" value="${esc(o.note||'')}" placeholder="Note" aria-label="Note for ${esc(s.name)}"></div>`}
+  return h+'</div>'}
+function scrollBox(el){let e=el.parentElement;while(e&&e!==document.body){const ox=getComputedStyle(e).overflowX;if(ox==='auto'||ox==='scroll')return e;e=e.parentElement}return null}
+function afterTL(){const g=$('gantt');const nb=g.querySelector('.gbody');const bands=g.querySelector('.bands');if(nb&&bands)bands.style.height=Math.max(nb.scrollHeight,parseFloat(bands.style.height)||0)+'px';
+  const dr=g.querySelector('.gdrop');if(dr){const sb=scrollBox(g);dr.style.maxWidth=(sb?sb.clientWidth:window.innerWidth)-2+'px'}}
+function showInTL(id){let c=parentOf(id),n=0;while(c&&n++<50){const gg=M.group[c];if(gg&&gg.collapsed)gg.collapsed=false;c=parentOf(c)}UI.drop=id;setView('tl');
+  setTimeout(()=>{const el=document.querySelector(`#gantt .grow2[data-k="i:${CSS.escape(id)}"]`);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash2');setTimeout(()=>el.classList.remove('flash2'),1600)}},30)}
+function showInList(id){UI.lq='';const q=$('lq');if(q)q.value='';setView('list');
+  setTimeout(()=>{const inp=document.querySelector(`#tlist input[data-id="${CSS.escape(id)}"][data-f="name"]`);const tr=inp&&inp.closest('tr');if(tr){tr.scrollIntoView({behavior:'smooth',block:'center'});tr.classList.add('flash2');setTimeout(()=>tr.classList.remove('flash2'),1600)}},30)}
+function dropClick(e){const b=e.target.closest('[data-dq]');if(!b)return false;const id=b.closest('.gdrop').dataset.drop;const sid=b.closest('.dt')?.dataset.s;const a=b.dataset.dq;
+  if(a==='close'){UI.drop=null;renderTL()}else if(a==='list')showInList(id);else if(a==='edit')editItem(id);else if(a==='upd')updateDialog(id,sid);else if(a==='back')stepBack(id,sid);
+  else if(a==='start'||a==='done')quickStatus(a,id,sid);return true}
+function dropChange(e){const dt=e.target.closest('.gdrop .dt');if(!dt)return;const id=dt.closest('.gdrop').dataset.drop,sid=dt.dataset.s;
+  if(e.target.classList.contains('dPct')){if(String(e.target.value).trim()==='')return;setPct(id,sid,e.target.value);return}
+  if(e.target.classList.contains('dNote')){const v=e.target.value.trim();const o=(M.item[id].steps||{})[sid]||{};if(v===(o.note||''))return;commit(()=>{const r=stepRef(id,sid);if(v)r.note=v;else delete r.note},`${id} ${(C.it[id].steps.find(q=>q.sid===sid)||{}).name}: note “${v}”`)}}
+
+/* ============ Rev 0.2: Microsoft Project export, two modes ============ */
+function doProjectExport(){compute();const used=P.roles.filter(r=>P.items.some(i=>(C.it[i.id]||{steps:[]}).steps.some(s=>s.role===r.id&&s.hours>0&&s.stt!=='done')));
+  modal(1,`<h2>Export to Microsoft Project</h2><p class="note">Pick how Project should treat the dates.</p>
+   <label class="choice" style="align-items:flex-start;margin:10px 0"><input type="radio" name="xMode" value="sched" checked> <span><b>Let Project schedule</b> (to build the real plan in Project)<br><span class="note">Links, work hours and one resource per role; no fixed dates on work steps. Project works out durations and the finish date, and levelling spreads the work by priority (from each group’s start date here).</span></span></label>
+   <div id="xOpts" style="margin-left:28px">${used.length?`<div class="row" style="gap:14px;flex-wrap:wrap">${used.map(r=>`<label>${esc(r.name)} in the pool <input type="number" class="xPool" data-r="${esc(r.id)}" min="1" step="1" value="${Math.max(1,Math.round(+r.count||1))}" style="width:5em"></label>`).join('')}</div>
+     <div class="row" style="gap:6px;flex-direction:column;align-items:flex-start"><span class="note">People per step</span><label class="choice"><input type="radio" name="xCrewM" value="step" checked> Each step’s People (as planned here)</label><label class="choice" style="align-items:flex-start"><input type="radio" name="xCrewM" value="win"> <span>From the planned windows<br><span class="note">hours ÷ (hours per day × working days the step takes here), rounded up, at most the pool. E.g. 1,000 h over 25 days = 5 people.</span></span></label></div>`:'<p class="note">No unfinished work has a role yet, so no resources will be created. Add roles in Settings to use levelling in Project.</p>'}</div>
+   <label class="choice" style="align-items:flex-start;margin:10px 0"><input type="radio" name="xMode" value="fixed"> <span><b>Fixed dates</b> (mirror Schedule Path exactly)<br><span class="note">Every step held at its Schedule Path start; no resources. Project shows the same dates as here.</span></span></label>
+   <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn add" id="xGo">Export</button></div>`);
+  const sync=()=>{$('xOpts').style.opacity=document.querySelector('input[name=xMode]:checked').value==='sched'?'':'.4'};document.querySelectorAll('input[name=xMode]').forEach(x=>x.onchange=sync);sync();
+  $('xGo').onclick=async()=>{const mode=document.querySelector('input[name=xMode]:checked').value;const pool={};document.querySelectorAll('.xPool').forEach(i=>pool[i.dataset.r]=Math.max(1,Math.round(+i.value||1)));const cm=document.querySelector('input[name=xCrewM]:checked');closeM(1);
+    try{if(await dlBlob(buildProjectXlsx({mode,pool,crewMode:cm?cm.value:'step'}),`${safeName(P.name)} - MS Project ${mode==='sched'?'Schedule':'Fixed Dates'} - ${fileStamp()}.xlsx`))toast('Microsoft Project file ready')}catch(e){console.error(e);toast('Export failed: '+e.message)}}}
+function workStart(id){const x=C.it[id];if(!x)return null;const w=x.steps.filter(s=>s.stt!=='done'&&s.role);return w.length?Math.min(...w.map(s=>s.stt==='wip'&&s.snet!=null?s.snet:s.s)):null}
+function groupPriorities(){const key=id=>M.item[id].group||id;const st={},nm={};P.items.forEach(i=>{const ws=workStart(i.id);if(ws==null)return;const k=key(i.id);if(st[k]==null||ws<st[k])st[k]=ws;nm[k]=nameOf(k)});
+  const ks=Object.keys(st).sort((a,b)=>st[a]-st[b]||String(nm[a]).localeCompare(String(nm[b]),undefined,{numeric:true}));const step=Math.max(1,Math.floor(900/Math.max(1,ks.length)));const P2={};ks.forEach((k,i)=>P2[k]=Math.max(100,1000-i*step));return{of:id=>P2[key(id)],n:ks.length,step}}
+
 /* ============ save file ============ */
 function fileStamp(){const n=new Date();return n.toLocaleDateString('en-CA')+' '+String(n.getHours()).padStart(2,'0')+String(n.getMinutes()).padStart(2,'0')}
 let DLAPI=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(a=>{DLAPI=a}).catch(()=>{})}catch(e){}
@@ -1524,12 +1647,12 @@ function buildFile(){const D='d',N='n',T='s';const sh=[];
   sh.push({name:'Steps',cols:[{h:'Type ID',w:9,t:T},{h:'Step ID',w:9,t:T},{h:'Step',w:24,t:T},{h:'Role ID',w:9,t:T},{h:'Hours',w:9,t:N},{h:'People',w:9,t:N},{h:'Wait after (days)',w:16,t:N},{h:'Order',w:8,t:N}],rows:st});
   const fl=[];P.types.forEach(t=>t.fields.forEach(f=>fl.push([t.id,f.id,f.label])));
   sh.push({name:'Fields',cols:[{h:'Type ID',w:9,t:T},{h:'Field ID',w:9,t:T},{h:'Label',w:24,t:T}],rows:fl});
-  sh.push({name:'Groups',cols:[{h:'ID',w:9,t:T},{h:'Name',w:34,t:T},{h:'Parent',w:9,t:T},{h:'Order',w:8,t:N},{h:'Collapsed',w:10,t:T},{h:'Start no earlier than',w:18,t:D}],rows:P.groups.map(g=>[g.id,g.name,g.parent||'',g.ord,g.collapsed?'yes':'no',g.snet??null])});
+  sh.push({name:'Groups',cols:[{h:'ID',w:9,t:T},{h:'Name',w:34,t:T},{h:'Parent',w:9,t:T},{h:'Order',w:8,t:N},{h:'Collapsed',w:10,t:T},{h:'Start no earlier than',w:18,t:D},{h:'Notes',w:40,t:T}],rows:P.groups.map(g=>[g.id,g.name,g.parent||'',g.ord,g.collapsed?'yes':'no',g.snet??null,g.notes||''])});
   sh.push({name:'Items',cols:[{h:'ID',w:9,t:T},{h:'Name',w:38,t:T},{h:'Type ID',w:9,t:T},{h:'Group',w:9,t:T},{h:'Order',w:8,t:N},{h:'Start no earlier than',w:18,t:D},{h:'Notes',w:40,t:T}],rows:P.items.map(i=>[i.id,i.name,i.type,i.group||'',i.ord,i.start??null,i.notes||''])});
   const ifl=[];P.items.forEach(i=>Object.entries(i.fields||{}).forEach(([k,v])=>{if(v!=null&&v!=='')ifl.push([i.id,k,v])}));
   sh.push({name:'Item Fields',cols:[{h:'Item ID',w:9,t:T},{h:'Field ID',w:9,t:T},{h:'Value',w:30,t:T}],rows:ifl});
-  const ist=[];P.items.forEach(i=>Object.entries(i.steps||{}).forEach(([k,o])=>{if(o&&Object.keys(o).length)ist.push([i.id,k,o.hours??null,o.crew??null,o.dur??null,o.start??null,o.as??null,o.af??null,o.pct??null,o.ah??null,o.note||'',o.eb??null,o.em??null,o.ew??null])}));
-  sh.push({name:'Item Steps',cols:[{h:'Item ID',w:9,t:T},{h:'Step ID',w:9,t:T},{h:'Hours',w:9,t:N},{h:'People',w:9,t:N},{h:'Days',w:8,t:N},{h:'Start no earlier than',w:18,t:D},{h:'Actual Start',w:12,t:D},{h:'Actual Finish',w:12,t:D},{h:'% Complete',w:10,t:N},{h:'Actual Hours',w:11,t:N},{h:'Status Note',w:40,t:T},{h:'Estimate Best',w:11,t:N},{h:'Estimate Likely',w:11,t:N},{h:'Estimate Worst',w:11,t:N}],rows:ist});
+  const ist=[];P.items.forEach(i=>Object.entries(i.steps||{}).forEach(([k,o])=>{if(o&&Object.keys(o).length)ist.push([i.id,k,o.hours??null,o.crew??null,o.dur??null,o.start??null,o.as??null,o.af??null,o.pct??null,o.ah??null,o.note||'',o.eb??null,o.em??null,o.ew??null,o.fx?'fixed':o.auto?'planned':'',o.fl??null])}));
+  sh.push({name:'Item Steps',cols:[{h:'Item ID',w:9,t:T},{h:'Step ID',w:9,t:T},{h:'Hours',w:9,t:N},{h:'People',w:9,t:N},{h:'Days',w:8,t:N},{h:'Start no earlier than',w:18,t:D},{h:'Actual Start',w:12,t:D},{h:'Actual Finish',w:12,t:D},{h:'% Complete',w:10,t:N},{h:'Actual Hours',w:11,t:N},{h:'Status Note',w:40,t:T},{h:'Estimate Best',w:11,t:N},{h:'Estimate Likely',w:11,t:N},{h:'Estimate Worst',w:11,t:N},{h:'Date basis',w:11,t:T},{h:'Floor date',w:12,t:D}],rows:ist});
   sh.push({name:'Links',cols:[{h:'ID',w:8,t:T},{h:'From (predecessor)',w:18,t:T},{h:'To (successor)',w:18,t:T},{h:'Wait (days)',w:11,t:N}],rows:P.links.map(l=>[l.id,l.from,l.to,l.lag||0])});
   sh.push({name:'Calendar',cols:[{h:'Date',w:13,t:D},{h:'Reason',w:40,t:T}],rows:[...P.cal].sort((a,b)=>a.dn-b.dn).map(c=>[c.dn,c.reason])});
   const lay=[];for(const lv in P.pos)for(const id in P.pos[lv])lay.push([lv,id,P.pos[lv][id][0],P.pos[lv][id][1]]);
@@ -1557,12 +1680,12 @@ function parseSP(wb){const keyOf=n=>Object.keys(wb).find(k=>k.toLowerCase()===n.
   const ty={};p.types.forEach(t=>ty[t.id]=t);
   get('Steps').sort((a,b)=>(toNum(a.Order)||0)-(toNum(b.Order)||0)).forEach(r=>{const t=ty[toStr(r['Type ID'])];if(t)t.steps.push({id:toStr(r['Step ID'])||newLocalId(t.steps,'S'),name:toStr(r.Step)||'Step',role:toStr(r['Role ID']),hours:toNum(r.Hours)||0,crew:toNum(r.People)||1,wait:toNum(r['Wait after (days)'])||0})});
   get('Fields').forEach(r=>{const t=ty[toStr(r['Type ID'])];if(t)t.fields.push({id:toStr(r['Field ID']),label:toStr(r.Label)})});
-  p.groups=get('Groups').map(r=>({id:toStr(r.ID),name:toStr(r.Name),parent:toStr(r.Parent),ord:toNum(r.Order)??0,collapsed:toStr(r.Collapsed)==='yes',snet:toDn(r['Start no earlier than'])})).filter(g=>g.id);
+  p.groups=get('Groups').map(r=>({id:toStr(r.ID),name:toStr(r.Name),parent:toStr(r.Parent),ord:toNum(r.Order)??0,collapsed:toStr(r.Collapsed)==='yes',snet:toDn(r['Start no earlier than']),notes:toStr(r.Notes)})).filter(g=>g.id);
   const seen=new Set(p.groups.map(g=>g.id));
   get('Items').forEach((r,i)=>{const id=toStr(r.ID);if(!id||seen.has(id))return;seen.add(id);p.items.push({id,name:toStr(r.Name)||id,type:toStr(r['Type ID']),group:toStr(r.Group),ord:toNum(r.Order)??i,start:toDn(r['Start no earlier than']),notes:toStr(r.Notes),steps:{},fields:{}})});
   const im={};p.items.forEach(i=>im[i.id]=i);
   get('Item Fields').forEach(r=>{const i=im[toStr(r['Item ID'])];if(i)i.fields[toStr(r['Field ID'])]=toStr(r.Value)});
-  get('Item Steps').forEach(r=>{const i=im[toStr(r['Item ID'])];if(!i)return;const o={};if(toNum(r.Hours)!=null)o.hours=toNum(r.Hours);if(toNum(r.People)!=null)o.crew=toNum(r.People);if(toNum(r.Days)!=null)o.dur=toNum(r.Days);const d=toDn(r['Start no earlier than']);if(d!=null)o.start=d;const as=toDn(r['Actual Start']),af=toDn(r['Actual Finish']);if(as!=null)o.as=as;if(af!=null)o.af=af;[['% Complete','pct'],['Actual Hours','ah'],['Estimate Best','eb'],['Estimate Likely','em'],['Estimate Worst','ew']].forEach(([h,k])=>{if(toNum(r[h])!=null)o[k]=toNum(r[h])});if(toStr(r['Status Note']))o.note=toStr(r['Status Note']);i.steps[toStr(r['Step ID'])]=o});
+  get('Item Steps').forEach(r=>{const i=im[toStr(r['Item ID'])];if(!i)return;const o={};if(toNum(r.Hours)!=null)o.hours=toNum(r.Hours);if(toNum(r.People)!=null)o.crew=toNum(r.People);if(toNum(r.Days)!=null)o.dur=toNum(r.Days);const d=toDn(r['Start no earlier than']);if(d!=null)o.start=d;const as=toDn(r['Actual Start']),af=toDn(r['Actual Finish']);if(as!=null)o.as=as;if(af!=null)o.af=af;[['% Complete','pct'],['Actual Hours','ah'],['Estimate Best','eb'],['Estimate Likely','em'],['Estimate Worst','ew']].forEach(([h,k])=>{if(toNum(r[h])!=null)o[k]=toNum(r[h])});if(toStr(r['Status Note']))o.note=toStr(r['Status Note']);{const bz=toStr(r['Date basis']).toLowerCase();if(bz==='fixed')o.fx=1;else if(bz==='planned')o.auto=1;const fl=toDn(r['Floor date']);if(fl!=null)o.fl=fl}i.steps[toStr(r['Step ID'])]=o});
   p.links=get('Links').map((r,i)=>({id:toStr(r.ID)||'L'+(i+1),from:toStr(r['From (predecessor)']),to:toStr(r['To (successor)']),lag:toNum(r['Wait (days)'])||0})).filter(l=>l.from&&l.to);
   p.cal=get('Calendar').map(r=>({dn:toDn(r.Date),reason:toStr(r.Reason)})).filter(c=>c.dn!=null);
   get('Layout').forEach(r=>{const lv=toStr(r.Level),id=toStr(r.Box);if(!lv||!id)return;(p.pos[lv]=p.pos[lv]||{})[id]=[toNum(r.X)||0,toNum(r.Y)||0]});
@@ -1588,6 +1711,7 @@ async function handleFile(f){if(!f)return;let wb;try{wb=await readAny(f)}catch(e
   if(FILEFOR==='merge'){if(!sp){toast('That isn’t a Schedule Path file. Use Import list for a plain spreadsheet.');return}showMerge(normProject(sp),f.name);return}
   if(FILEFOR==='import'){showImport(wb,f.name,!!P&&$('app').style.display==='block');return}
   if(sp){loadProject(sp,f.name);return}
+  if(isIPBook(wb)){guard(()=>openIPBook(wb,f.name));return}
   showImport(wb,f.name,false)}
 function loadProject(p,fname){P=normProject(p);UNDO.length=0;FILENAME=fname||'';UI.level=null;UI.sel=null;UI.ppd=null;render.warned=false;compute();OPENK=kpiSnap();OPENLOAD=loadSnap();setDirty(false);showApp();UI.view='tl';refresh();setView('tl');if(fname)toast('Opened '+fname)}
 function guard(fn){if(!DIRTY){fn();return}
@@ -1728,9 +1852,9 @@ function init(){
   $('addGroup').onclick=()=>askName('New group',{group:true},(n,t,g)=>commit(()=>addGroup(n,g),`Added group ${n}`));
   $('expAll').onclick=()=>{P.groups.forEach(g=>g.collapsed=false);refresh()};$('colAll').onclick=()=>{P.groups.forEach(g=>g.collapsed=true);refresh()};
   $('zIn').onclick=()=>{UI.ppd=(AX?AX.ppd:4)*1.5;renderTL()};$('zOut').onclick=()=>{UI.ppd=(AX?AX.ppd:4)/1.5;renderTL()};$('zFit').onclick=()=>{UI.ppd=null;renderTL()};
-  const g=$('gantt');g.addEventListener('pointerdown',tlDown);g.addEventListener('pointermove',tlMove);g.addEventListener('pointerup',tlUp);g.addEventListener('pointercancel',tlUp);
+  const g=$('gantt');g.addEventListener('pointerdown',tlDown);g.addEventListener('pointermove',tlMove);g.addEventListener('pointerup',tlUp);g.addEventListener('pointercancel',tlUp);g.addEventListener('change',dropChange);
   g.addEventListener('click',e=>{const car=e.target.closest('[data-car]');if(car){const gg=P.groups.find(q=>q.id===car.dataset.car);gg.collapsed=!gg.collapsed;refresh();return}
-    const ed=e.target.closest('[data-edit]');if(ed){const k=ed.dataset.edit;if(k[0]==='i')editItem(k.slice(2));else editGroup(k.slice(2))}});
+    if(dropClick(e))return;const ed=e.target.closest('[data-edit]');if(ed){const k=ed.dataset.edit;if(k[0]==='i')editItem(k.slice(2));else editGroup(k.slice(2))}});
   $('rolesel').onclick=e=>{const b=e.target.closest('[data-role]');if(b){UI.role=b.dataset.role;renderRoleSel();drawLoad()}};
   $('cLoad').addEventListener('mousemove',loadTip);$('cLoad').addEventListener('mouseleave',()=>$('cLoad').nextElementSibling.style.display='none');
   // network
@@ -1740,7 +1864,7 @@ function init(){
   $('nTidy').onclick=()=>commit(()=>{delete P.pos[lvlKey()]},'Tidied the network diagram',true);
   $('side').addEventListener('change',sideInput);$('side').addEventListener('click',sideClick);
   // list
-  $('tlist').addEventListener('change',listChange);$('tlist').addEventListener('click',e=>{const a=e.target.closest('[data-ie]'),b=e.target.closest('[data-ge]'),pp=e.target.closest('[data-ppk]');if(pp){const id=pp.dataset.ppk;pickPreds(id,predText(id),t=>{let err=null;commit(()=>{err=setPreds(id,t);if(err)return false},`Predecessors of ${id} set to “${t}”`);if(err)toast(err)});return}if(a)editItem(a.dataset.ie);if(b)editGroup(b.dataset.ge)});
+  $('tlist').addEventListener('change',listChange);$('tlist').addEventListener('click',e=>{const tg=e.target.closest('[data-tog]');if(tg){showInTL(tg.dataset.tog);return}const a=e.target.closest('[data-ie]'),b=e.target.closest('[data-ge]'),pp=e.target.closest('[data-ppk]');if(pp){const id=pp.dataset.ppk;pickPreds(id,predText(id),t=>{let err=null;commit(()=>{err=setPreds(id,t);if(err)return false},`Predecessors of ${id} set to “${t}”`);if(err)toast(err)});return}if(a)editItem(a.dataset.ie);if(b)editGroup(b.dataset.ge)});
   $('lq').oninput=e=>{UI.lq=e.target.value;renderList()};$('pasteBtn').onclick=pasteTasks;
   // modals & keys
   document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b)b.closest('.modal').classList.remove('on')});
