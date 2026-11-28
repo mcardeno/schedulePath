@@ -1,6 +1,6 @@
-# Schedule Path — brief (Rev 0.2, 2026-11-26)
+# Schedule Path — brief (Rev 0.3, 2026-11-28)
 
-History: Rev 0.2 (2026-11-26) opens Install Path files, adds the two Microsoft Project export modes, quick updates from the timeline drop-down, moving a step back, % complete only once a step has started, and jumps between the timeline and the task list. Rev 0.1 (2026-11-26) adds optional roles, a role picker on each step, predecessors picked by name, a + Add milestone button, a movable/minimisable guide, a % box on Track rows, the actual-effort question on Done, and the Microsoft Project import and actuals-only update export (kept in step with Install Path Rev 0.4). Rev 0 files open unchanged. Rev 0 first published to GitHub Pages on 2026-11-25. It covers the full project lifecycle: plan, estimate, resource, baseline, track, report, change control, risks and issues, and closeout.
+History: Rev 0.3 (2026-11-28) adds the one input workbook, system names, the After integration order and the Shortest path tab (Alternatives A and B against the current plan, from an interface list and a higher assembly list), the Available from column, and the business profile with its setup wizard. Rev 0.2 (2026-11-26) opens Install Path files, adds the two Microsoft Project export modes, quick updates from the timeline drop-down, moving a step back, % complete only once a step has started, and jumps between the timeline and the task list. Rev 0.1 (2026-11-26) adds optional roles, a role picker on each step, predecessors picked by name, a + Add milestone button, a movable/minimisable guide, a % box on Track rows, the actual-effort question on Done, and the Microsoft Project import and actuals-only update export (kept in step with Install Path Rev 0.4). Rev 0 files open unchanged. Rev 0 first published to GitHub Pages on 2026-11-25. It covers the full project lifecycle: plan, estimate, resource, baseline, track, report, change control, risks and issues, and closeout.
 
 ## What it is
 A scheduling app with two goals:
@@ -76,12 +76,67 @@ It's built for experienced schedulers (standard terms, quick controls) and for n
 
 ## Header and tabs
 - **Header (one line on laptops):** Undo · File ▾ (New, Open, Merge, Microsoft Project export, Download report PDF) · Save as (orange dot = unsaved) · + Import tasks · Item types · Settings (schedule name and start, people by role, calendar, guided mode) · day/night.
-- **Tabs:** Timeline · Network diagram · Task list · Track (late count) · Risks & issues (open count) · Reports · Changes.
+- **Tabs:** Timeline · Network diagram · Task list · Track (late count) · Risks & issues (open count) · Shortest path · Reports · Changes.
 - **Undo** covers every change. Every change is logged. Ctrl/Cmd+S saves, Ctrl/Cmd+Z undoes, and Delete removes a selected single link in the diagram.
 
 ## Save file (.xlsx)
-- **Tabs read back:** Read Me, Project, Roles, Types, Steps, Fields, Groups, Items, Item Fields, Item Steps (overrides, actuals, notes, three-point estimates), Links, Calendar, Layout, Baselines, Baseline Dates, Risks, Lessons, Changes.
+- **Tabs read back:** Read Me, Project, Roles, Types, Steps, Fields, Groups, Items (with Available from), Item Fields, Item Steps (overrides, actuals, notes, three-point estimates, date basis, floor date), Links, Calendar, Layout, Baselines, Baseline Dates, Risks, Lessons, Higher Assemblies, Interfaces (with After), System Names, Teams, Shortest Path Settings, Terms, Changes.
 - **Output only:** Status, Look-ahead, Slips, Closeout, Schedule.
+
+## Rev 0.3 (2026-11-28)
+**Goal:** answer “what is the optimum setup?”: the installation order that gets every interface integrated and tested soonest with the people available. Integration justifies the order; installation sets the limits. It supplements Microsoft Project: Project stays the business master and the source of official S-curves and metrics.
+
+- **Shortest path tab** (new, between Risks & issues and Reports). Five input cards, then **Find the shortest path**:
+  1. **Installation list:** the schedule’s items with work (hours, status, actuals). The system comes from an item field named SWBS or System, else the item code’s leading number (420.01-E0001 → 42001), else its group. Items still to install with no system can only fill gaps.
+  2. **Higher assembly list** (upload .xlsx/.csv, template provided): one row per tag inside, with the higher assembly’s tag and the tag inside it. A higher assembly is one job with its own hours; its contents add no hours and only tell which systems it serves. A system counts as installed once its own items and every higher assembly holding its equipment are installed.
+  3. **Interface list** (upload, template): System A, System B, Team. The number before “ - ” is what matters (dots ignored). Pairs listed both ways count once. The older four-column list (crew, crew available from, system A, system B) also works and sets team start dates. Each interface = integration, then the official test, by its team, once both systems are installed.
+  4. **Teams and people:** technicians installing (default = the technician role’s headcount); crew per installation (1); per interface 1 technician + 2 engineers; per team its engineers, technicians, available from date and hours budget (blank = profile default). A team runs as many interfaces at once as its people allow.
+  5. **Settings:** hubs = top % (20), hours per interface when there’s no budget (40), integration share (60%), end milestone, search effort, and “allow pausing work in progress”.
+  - Every upload is checked first, listing problems such as unknown tags or unreadable numbers before anything changes. One undoable change.
+- **How it works.** All three options run through the same day-by-day simulation (working days, holidays, technician limit, team limits):
+  - **Availability:** Available from, fixed deliveries, and for items not yet requested, today (or the restart) + request lead + receipt buffer.
+  - **Installation length:** remaining hours ÷ (hours per day × crew).
+  - **Alternative A (full method):** whenever a technician is free, it picks the available item worth most for its hours: the sum over interfaces it feeds of 1 ÷ their remaining unlock hours, weighted by the owning team’s workload. Three weightings are tried, plus B’s order and the current order as starting points. Then it tries swaps (search effort: 100/300/1,000) and keeps any that finish sooner, or finish the same with more tests done earlier.
+  - **Alternative B (hubs first, in waves):** hubs = top % of systems by interface count = wave 1; their partners = wave 2; and so on outward. Items take the earliest wave of the systems they serve (ties: more interfaces first). Hours set the dates, not the order.
+  - **Current plan:** the order of the current planned starts. In a fresh project it is the order as listed.
+  - **Floor (best possible):** the latest of (a) the longest chain with unlimited people, (b) technician hours ÷ technicians, and (c) each team’s interface time ÷ its parallel capacity.
+- **Results** (what-ifs until applied):
+  - A ranked line, with the A-vs-B verdict: within the “small gap” (5 working days), B’s simple story holds.
+  - A card per option: finish (last test), last installation, first interface start, half the interfaces tested, tested by the end milestone, working days above the floor, and pros/cons with live numbers.
+  - A chart of interfaces tested over time.
+  - **How many technicians?** A with 4…10, extra people delayed by ramp-up: 2 weeks at 50% ≈ 5 working days late.
+  - The assumptions list, the installation order for A, B or current with a reason per item, and an interface table (ready and tested dates per option).
+- **Apply this order…** (A or B): each remaining item’s installation step gets a start-no-earlier-than date at its what-if start and a length from its hours. One undoable change.
+- **Downloads:** results Excel (Summary, Assumptions, Order A/B/Current, Interfaces, Technicians) and a 2-page summary PDF (comparison with pros/cons and assumptions; A’s first 30 items with reasons).
+- **Available from** column on the Task list (blank = available now). Bulk upload of tag + date on the Shortest path tab. The schedule never starts an item before it.
+- **One input workbook** (added before publishing Rev 0.3). One .xlsx file, tabs matched ignoring case, extra columns ignored. The whole file is checked first and every problem is listed before anything loads. Tabs:
+  - **Systems** (first): System number, System name. Optional when the schedule already has names.
+  - **Items:** Tag, Name, System, Part number, plus optional Available from, Crew, Status, Actual start, Actual finish and % complete.
+  - **Parts:** Part number, Hours. Every item with that part takes those hours; there is no per-item override.
+  - **Higher Assemblies, Interfaces** (System A, System B, Team, After), **Teams, Settings** (Project name, Project start, Technicians, Hours a day, Crew per installation, Technicians per interface, Engineers per interface, Hours per interface, Integration share %, Hub %, End milestone, Default After) and **Calendar**.
+  - **Open** (start screen or File ▾) recognises an input workbook and makes a **new project**: one group per system, an Install type with System and Part number fields, the technician and engineer roles, holidays and shutdown from the business profile, and the Shortest path inputs filled in.
+  - **Load input workbook…** (Shortest path tab) adds it to the open schedule. Statuses and actual dates are never changed. From Items, only new items and missing Available from dates are taken. One undoable change.
+  - **Input workbook template** downloads every tab with an example row and a Read Me tab of instructions.
+- **System names:** the Systems tab names every system in results and reports (saved as a System Names tab). Without it, names come from the schedule’s own data.
+- **Integration order (After):** optional After column on Interfaces. Leave it blank to start as soon as both systems are installed.
+  - `431.10 / 428.04` = wait for that integration; separate several with semicolons; either order matches.
+  - `431.10 / all` = wait for every integration involving 431.10.
+  - Settings › **Default After** applies to every interface with a blank After; 431.10’s own interfaces don’t wait on themselves.
+  - Wait = the other integration step is finished, not its official test.
+  - Pairs not on the Interfaces tab, and loops, are listed as problems; loops are ignored.
+  - The simulation, the floor, the assumptions and the interface table (“Waits for”) all use it.
+  - Tested: every After wait was respected in A, B and the current plan, including 65 waits from a Default After.
+- **Business profile and setup wizard** (Settings › Business profile…, or from the Shortest path tab). Five steps:
+  1. **Words:** Tag, System, Higher assembly, Interface, Technician, Engineer, and the phases Install / Integrate / Test.
+  2. **People and crews:** 4 technicians at 8 h; 4 teams of 2 engineers + 2 technicians; crews; most people on one task 4; ramp-up 2 weeks at 50%.
+  3. **Calendar:** BC statutory + Boxing Day + Easter Monday; shutdown Dec 21, 2026 – Jan 8, 2027.
+  4. **Lead times and review:** 14 / 7; review 7 days after install, not before May 3, 2027, 1 day.
+  5. **Hubs and Project columns:** hubs 20%; Project spare columns Text3 = phase, Text4 = team, Text5 = system.
+
+  Values marked Assumed are listed in every result until the profile is accepted. The profile is kept in this browser. New schedule offers “Use my business profile” (roles, holidays, shutdown, words). Terms are saved with the project (Terms tab) and used on the Shortest path tab and its reports.
+- **Microsoft Project export:** Text3–Text5 follow the profile’s column map (phase, team, system). Text1 (code) and Text2 (role) are unchanged.
+- **Tested** on the Install Path data with made-up lists (70 interfaces, 10 higher assemblies): the run takes about 1 s; A finished Oct 26, 2027, B Nov 9, and the current order Oct 28; 5 technicians would bring it to Aug 26. Apply + Undo, save/reopen, and Rev 0.2 opening a Rev 0.3 file all pass. Rev 0.2 tests and the Project export comparison still pass (249 of 249 install rows).
+- **Not yet:** interfaces as tasks in the schedule (and in the Project export), engineers shared across teams, crews larger than the default on big jobs, test-to-test links, ramp-up beyond the extra-technician delay, and the terms throughout the rest of the app.
 
 ## Rev 0.2 (2026-11-26)
 - **Open an Install Path file.** Open (start screen, File ▾ › Open or drag and drop) recognises an Install Path data or saved file (tabs Settings, Milestones, Rows, Tags, Parts) and turns it into a new schedule. The Install Path file isn’t changed.
