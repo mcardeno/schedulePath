@@ -309,6 +309,7 @@ textarea{width:100%;min-height:120px}
 .opcard{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)} .opcard .sect{margin:2px 0 8px} .opcard.best{border-color:var(--good)}
 .opcard p{margin:4px 0} ul.tight{margin:2px 0 6px;padding-left:20px} ul.tight li{margin:1px 0} p.warn{color:var(--warn)}
 .opfs{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin:6px 0} label.opf{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--ink2)} label.opf input,label.opf select{color:var(--ink)} .opcard.wide{grid-column:1/-1}
+ol.steps{margin:6px 0 12px;padding-left:22px;line-height:1.45}ol.steps li{margin:3px 0} .rd{display:inline-block;border-radius:999px;padding:1px 9px;font-size:13px;font-weight:700;border:1.5px solid var(--line);white-space:nowrap}.rd-have{border-color:var(--good);color:var(--good)}.rd-req{border-color:var(--late);color:var(--late)}.rd-opt{color:var(--ink2)} .tbl td,.tbl th{padding:4px 8px;text-align:left;vertical-align:top}
 .tblwrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px} .opcurve{width:100%;max-width:900px;height:auto}
 </style>
 </head>
@@ -344,7 +345,8 @@ textarea{width:100%;min-height:120px}
       <button id="hMerge" title="Add another schedule into this one">Merge another schedule…</button>
       <button id="hMsp" title="Excel file for the Microsoft Project import wizard">Microsoft Project export</button>
       <button id="hMspUpd" title="Actuals and notes only, to merge into the existing Project file">Microsoft Project update (actuals)</button>
-      <button id="hMspImp" title="Read a file exported from Microsoft Project">Import from Microsoft Project…</button>
+      <button id="hMspChk" title="Check that the export came into Project complete and correct (reports only)">Check Project import…</button>
+      <button id="hMspImp" title="Bring changes made in Project back into Schedule Path (XML or Excel)">Read back from Project…</button>
       <button id="hPdf">Download report (PDF)</button>
     </div></div>
   <button class="btn" id="saveas">Save as…<span class="dirty" id="dirty" hidden title="Unsaved changes"> ●</span></button>
@@ -416,7 +418,7 @@ textarea{width:100%;min-height:120px}
   </section>
   <section class="view" id="v-opt"><div id="optBody"></div></section>
   <section class="view" id="v-rep">
-    <div class="toolbar"><button class="btn add" id="repPdf">Download report (PDF)</button><button class="btn" id="repMsp">Microsoft Project export</button><button class="btn" id="repMspUpd">Project update (actuals)</button><button class="btn" id="repMspImp">Import from Project…</button><span class="note">Save as also writes these tables to the .xlsx (Status, Look-ahead, Slips, Closeout).</span></div>
+    <div class="toolbar"><button class="btn add" id="repPdf">Download report (PDF)</button><button class="btn" id="repMsp">Microsoft Project export</button><button class="btn" id="repMspUpd">Project update (actuals)</button><button class="btn" id="repMspChk">Check Project import…</button><button class="btn" id="repMspImp">Read back from Project…</button><span class="note">Save as also writes these tables to the .xlsx (Status, Look-ahead, Slips, Closeout).</span></div>
     <div id="repBody"></div>
   </section>
   <section class="view" id="v-chg"><div id="chgList"></div></section>
@@ -429,7 +431,7 @@ textarea{width:100%;min-height:120px}
 
 <script>
 "use strict";
-const BUILD="Rev 0.3";
+const BUILD="Rev 0.4";
 /* ============ dates & calendar ============ */
 const DAY=86400000;
 const isoToDn=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||''));return m?Date.UTC(+m[1],m[2]-1,+m[3])/DAY:null};
@@ -1693,7 +1695,7 @@ function applyProfileToNew(p){const pr=PROFILE;p.roles=[{id:'R1',name:pr.terms.t
 /* ============ Rev 0.3: shortest path model ============ */
 const sysKey=s=>{const m=/^\s*([0-9][0-9.]*)/.exec(String(s||''));return m?m[1].replace(/\D/g,''):''};
 function optData(){P.opt=P.opt&&typeof P.opt==='object'?P.opt:{};const o=P.opt;o.ha=Array.isArray(o.ha)?o.ha:[];o.ifc=Array.isArray(o.ifc)?o.ifc:[];o.teams=Array.isArray(o.teams)?o.teams:[];
-  const pr=PROFILE;o.set=Object.assign({tech:null,instCrew:pr.crew.inst,ifTech:pr.crew.ifTech,ifEng:pr.crew.ifEng,ifHours:pr.ifHours,intShare:pr.intShare,hubPct:pr.hubPct,end:null,pause:false,effort:300,smallGap:pr.smallGap},o.set||{});return o}
+  const pr=PROFILE;o.set=Object.assign({tech:null,instCrew:pr.crew.inst,ifTech:pr.crew.ifTech,ifEng:pr.crew.ifEng,ifHours:pr.ifHours,intShare:pr.intShare,hubPct:pr.hubPct,instDl:null,projEnd:null,pause:false,effort:300,smallGap:pr.smallGap},o.set||{});if(o.set.end!=null){if(o.set.projEnd==null)o.set.projEnd=o.set.end;delete o.set.end}return o}
 function itemSystem(it){const ty=M.type[it.type]||{fields:[]};for(const f of ty.fields||[]){if(/^(swbs|system)$/i.test(f.label||'')){const v=(it.fields||{})[f.id];if(sysKey(v))return{key:sysKey(v),label:String(v)}}}
   const k=sysKey(it.id);if(k)return{key:k,label:k};const g=it.group&&M.group[it.group];if(g&&sysKey(g.name))return{key:sysKey(g.name),label:g.name};return{key:'',label:''}}
 function techRole(){return P.roles.find(r=>/tech|install/i.test(r.name))||P.roles[0]||null}
@@ -1829,7 +1831,7 @@ function renderOpt(){const el=$('optBody');if(!el)return;const o=optData(),S=o.s
   const card=(n,t,body,cls)=>`<div class="opcard${cls?' '+cls:''}"><h3 class="sect">${n}. ${t}</h3>${body}</div>`;
   let h=`${PROFILE.accepted?'':`<div class="help"><b>First time?</b> Review the business profile defaults (words, crews, calendar, lead times) once, then every project uses them. <button class="btn sm add" id="opWiz">Open the setup wizard</button></div>`}
    <p class="note">Finds the installation order that gets every ${esc(tl.toLowerCase())} integrated and tested soonest with the people you have. It compares <b>Alternative A</b> (full method), <b>Alternative B</b> (hubs first, in waves) and ${rem.some(u=>u.plan!=null)&&M0.units.some(u=>u.done||u.wip)?'your <b>current plan</b>':'the order <b>as listed</b>'}. Results stay as what-ifs until you apply one.</p>
-   <div class="toolbar"><button class="btn add" data-op="inWb">Load input workbook…</button><button class="btn sm" data-op="inTpl">Input workbook template</button><span class="note">One .xlsx with tabs Systems, Items, Parts, Higher Assemblies, Interfaces, Teams, Settings, Calendar (instructions on its Read Me tab). Or load each list below.</span></div>
+   <div class="toolbar"><button class="btn add" data-op="inWb">Load input workbook…</button><button class="btn sm" data-op="inTpl">Input workbook template</button><span class="note">One .xlsx with tabs Systems, Items, Parts, Higher Assemblies, Interfaces, Teams, Settings, Calendar (instructions on its Read Me tab). Or load each list below.</span></div>${P.items.length?`<h3 class="sect">Readiness</h3>${spReadinessHtml(null)}`:''}
    <div class="opgrid">
    ${card(1,`Installation list`,`<p><b>${M0.units.length}</b> ${esc(PL(ti.toLowerCase()))} with work · <b>${rem.length}</b> still to install · <b>${nSys}</b> ${esc(PL(tg.toLowerCase()))} found.</p>${M0.noSys?`<p class="warn">${M0.noSys} ${esc(ti.toLowerCase())}(s) still to install have no ${esc(tg.toLowerCase())} number; they can only fill gaps.</p>`:''}
      <p class="note">Available from: ${nAv} set (blank = available now; deliveries and request lead times already count). Type them in the Task list, or upload a ${esc(ti.toLowerCase())} + date sheet.</p><div class="row"><button class="btn sm" data-op="upAv">Upload Available from…</button><button class="btn sm" data-op="tpl:av">Template</button></div>`)}
@@ -1839,7 +1841,7 @@ function renderOpt(){const el=$('optBody');if(!el)return;const o=optData(),S=o.s
      ${M0.nWait?`<p>${M0.nWait} wait for others (After${S.defAfter?', Default After '+esc(S.defAfter):''}).</p>`:''}${M0.afterProblems.length?`<p class="warn">After: ${esc(M0.afterProblems.slice(0,3).join(' · '))}${M0.afterProblems.length>3?' …':''}</p>`:''}<p class="note">Each ${esc(tl.toLowerCase())} = integration, then the official test, by its team, once both ${esc(PL(tg.toLowerCase()))} are installed.</p><div class="row"><button class="btn sm" data-op="upIf">Upload…</button><button class="btn sm" data-op="tpl:if">Template</button>${o.ifc.length?'<button class="btn sm" data-op="clrIf">Clear</button>':''}</div>`)}
    ${card(4,'Teams and people',`<div class="opfs"><label class="opf"><span>${esc(PL(tt))} installing</span><input type="number" class="opS" data-k="tech" min="1" value="${M0.pool}" style="width:5em"></label><label class="opf"><span>Crew per installation</span><input type="number" class="opS" data-k="instCrew" min="1" value="${S.instCrew}" style="width:5em"></label><label class="opf"><span>Per ${esc(tl.toLowerCase())}: ${esc(PL(tt.toLowerCase()))}</span><input type="number" class="opS" data-k="ifTech" min="0" value="${S.ifTech}" style="width:5em"></label><label class="opf"><span>${esc(PL(te.toLowerCase()))}</span><input type="number" class="opS" data-k="ifEng" min="0" value="${S.ifEng}" style="width:5em"></label></div>
      ${teamNames.length?`<div class="tblwrap" style="max-height:none;margin-top:8px"><table class="tbl"><tr><th>Team</th><th class="num">${esc(PL(te))}</th><th class="num">${esc(PL(tt))}</th><th>Available from</th><th class="num">Hours budget</th><th class="num">${esc(PL(tl))}</th></tr>${teamNames.map(n=>{const t=M0.teams[n];return`<tr><td>${esc(n)}</td><td class="num"><input type="number" class="opT" data-t="${esc(n)}" data-k="eng" min="0" value="${t.eng}" style="width:4.5em"></td><td class="num"><input type="number" class="opT" data-t="${esc(n)}" data-k="tech" min="0" value="${t.tech}" style="width:4.5em"></td><td><input type="date" class="opT" data-t="${esc(n)}" data-k="avail" value="${t.avail>TODAY?dnToIso(t.avail):''}"></td><td class="num"><input type="number" class="opT" data-t="${esc(n)}" data-k="budget" min="0" value="${t.budget??''}" placeholder="${nf(S.ifHours*t.n)}" style="width:6em"></td><td class="num">${t.n}</td></tr>`}).join('')}</table></div>`:`<p class="note">Teams come from the ${esc(tl.toLowerCase())} list.</p>`}`,'wide')}
-   ${card(5,'Settings',`<div class="opfs"><label class="opf"><span>Hubs = top %</span><input type="number" class="opS" data-k="hubPct" min="1" max="100" value="${S.hubPct}" style="width:5em"></label><label class="opf"><span>Hours per ${esc(tl.toLowerCase())} (no budget)</span><input type="number" class="opS" data-k="ifHours" min="1" value="${S.ifHours}" style="width:5em"></label><label class="opf"><span>Integration share %</span><input type="number" class="opS" data-k="intShare" min="0" max="100" value="${S.intShare}" style="width:5em"></label><label class="opf"><span>Default After</span><input type="text" class="opS" data-k="defAfter" value="${esc(S.defAfter||'')}" placeholder="e.g. 431.10 / all" style="width:10em"></label><label class="opf"><span>End milestone</span><input type="date" class="opS" data-k="end" value="${S.end!=null?dnToIso(S.end):''}"></label><label class="opf"><span>Search effort</span><select class="opS" data-k="effort">${[[100,'Quick'],[300,'Normal'],[1000,'Thorough']].map(([v,l])=>`<option value="${v}"${+S.effort===v?' selected':''}>${l}</option>`).join('')}</select></label></div>
+   ${card(5,'Settings',`<div class="opfs"><label class="opf"><span>Hubs = top %</span><input type="number" class="opS" data-k="hubPct" min="1" max="100" value="${S.hubPct}" style="width:5em"></label><label class="opf"><span>Hours per ${esc(tl.toLowerCase())} (no budget)</span><input type="number" class="opS" data-k="ifHours" min="1" value="${S.ifHours}" style="width:5em"></label><label class="opf"><span>Integration share %</span><input type="number" class="opS" data-k="intShare" min="0" max="100" value="${S.intShare}" style="width:5em"></label><label class="opf"><span>Default After</span><input type="text" class="opS" data-k="defAfter" value="${esc(S.defAfter||'')}" placeholder="e.g. 431.10 / all" style="width:10em"></label><label class="opf" title="Optional. Checked against the last installation. Blank = just the earliest finish."><span>Installation deadline</span><input type="date" class="opS" data-k="instDl" value="${S.instDl!=null?dnToIso(S.instDl):''}"></label><label class="opf" title="Optional. Checked against the finish (last test). Blank = just the earliest finish."><span>Project end</span><input type="date" class="opS" data-k="projEnd" value="${S.projEnd!=null?dnToIso(S.projEnd):''}"></label><label class="opf"><span>Search effort</span><select class="opS" data-k="effort">${[[100,'Quick'],[300,'Normal'],[1000,'Thorough']].map(([v,l])=>`<option value="${v}"${+S.effort===v?' selected':''}>${l}</option>`).join('')}</select></label></div>
      <label class="choice"><input type="checkbox" class="opS" data-k="pause" ${S.pause?'checked':''}> Allow pausing work already in progress if that finishes sooner</label>`)}
    </div>
    <div class="toolbar" style="margin-top:12px"><button class="btn add" id="opRun" ${M0.ifcs.length?'':'disabled title="Upload the '+esc(tl.toLowerCase())+' list first"'}>Find the shortest path</button>${OPTRES?'<button class="btn" data-op="xls">Download results (Excel)</button><button class="btn" data-op="pdf">Download summary (PDF)</button>':''}<button class="btn sm" id="opWiz2">Setup wizard…</button></div>
@@ -1869,9 +1871,9 @@ function runOptimiser(){const M0=buildModel();if(!M0.ifcs.length){toast('Upload 
   for(let add=0;add<=Math.max(0,Math.min(6,PROFILE.maxCrew*2));add++){const pool=M0.pool+add;const r=add?runA(M0,WD,{pause:M0.S.pause,pool,extraFrom,iters:60,seeds:[A.picks]}):A;ppl.push({pool,fin:r.fin,last:r.lastInst});if(add&&ppl[add-1].fin===r.fin&&add>2)break}
   const res={M0,WD,F,A,B,C:Cu,ms:Math.round(performance.now()-t0),when:stamp(),people:{rows:ppl,extraFrom,extra:true},curLabel:M0.units.some(u=>u.done||u.wip)&&M0.units.some(u=>u.plan!=null)?'Current plan':'As listed'};
   res.assume=optAssumptions(M0,res);OPTRES=res;renderOpt();const r=$('optRes');if(r)r.scrollIntoView({behavior:'smooth',block:'start'})}
-function altSummary(R,k){const O=R[k],WD=R.WD,M0=R.M0;const end=M0.S.end;const done=end!=null?O.ifs.filter(F=>F.ft!=null&&WD[F.ft]<=end).length:null;
+function altSummary(R,k){const O=R[k],WD=R.WD,M0=R.M0;const end=M0.S.projEnd,idl=M0.S.instDl;const done=end!=null?O.ifs.filter(F=>F.ft!=null&&WD[F.ft]<=end).length:null;
   const ts=O.ifs.map(F=>F.ft).filter(v=>v!=null).sort((a,b)=>a-b);const half=ts.length?WD[ts[Math.ceil(ts.length/2)-1]]:null;
-  return{fin:WD[O.fin],last:O.lastInst>=0?WD[O.lastInst]:null,first:O.firstIf!=null?WD[O.firstIf]:null,half,gap:O.fin-R.F.floor,done,total:O.ifs.length}}
+  return{projLate:end!=null?WD[O.fin]-end:null,instLate:idl!=null&&O.lastInst>=0?WD[O.lastInst]-idl:null,fin:WD[O.fin],last:O.lastInst>=0?WD[O.lastInst]:null,first:O.firstIf!=null?WD[O.firstIf]:null,half,gap:O.fin-R.F.floor,done,total:O.ifs.length}}
 function resultsHtml(R){const M0=R.M0,WD=R.WD;const tl=T('link').toLowerCase();const alts=[['A','Alternative A','Full method: re-ranks after every choice by value for hours, then tries swaps and keeps any that finish sooner.'],['B','Alternative B','Hubs first, in waves radiating outward. Hours set the dates, not the order.'],['C',R.curLabel,R.curLabel==='Current plan'?'The order in today’s schedule (current planned starts).':'The order the items are listed in (no plan yet).']];
   const sm={};alts.forEach(([k])=>sm[k]=altSummary(R,k));const rank=alts.slice().sort((a,b)=>R[a[0]].fin-R[b[0]].fin||R[a[0]].sumT-R[b[0]].sumT);const best=R[rank[0][0]].fin;
   const dd=(k)=>{const d=R[k].fin-best;return d?`${d} working day${d===1?'':'s'} later than the best`:'earliest found'};
@@ -1883,11 +1885,11 @@ function resultsHtml(R){const M0=R.M0,WD=R.WD;const tl=T('link').toLowerCase();c
    <div class="help"><b>Ranked:</b> ${rank.map(([k,n],i)=>`${i+1}. ${esc(n)} (${fmtY(sm[k].fin)})`).join(' · ')}. ${Math.abs(gapAB)<=M0.S.smallGap?`A and B are within ${M0.S.smallGap} working days, so B’s simple story holds.`:gapAB>0?`A finishes ${gapAB} working days before B: that’s what the full method gains.`:`B finishes ${-gapAB} working days before A.`}
    Best possible (floor): ${fmtY(WD[R.F.floor])} (longest chain ${fmt(WD[Math.max(0,R.F.chain)])}, ${T('tech').toLowerCase()} workload ${fmt(WD[Math.max(0,R.F.work)])}, team workload ${fmt(WD[Math.max(0,R.F.team)])}).</div>
    <div class="opgrid">${alts.map(([k,n,d])=>{const s=sm[k];return`<div class="opcard${k===rank[0][0]?' best':''}"><h3 class="sect">${esc(n)}</h3><p class="note">${esc(d)}</p>
-     <table class="tbl"><tr><td>Finish (last test)</td><td class="num"><b>${fmtY(s.fin)}</b></td></tr><tr><td>Last installation</td><td class="num">${fmt(s.last)}</td></tr><tr><td>First ${esc(tl)} can start</td><td class="num">${fmt(s.first)}</td></tr><tr><td>Half the ${esc(PL(tl))} tested</td><td class="num">${fmt(s.half)}</td></tr>${s.done!=null?`<tr><td>Tested by the end milestone</td><td class="num">${s.done} of ${s.total}</td></tr>`:''}<tr><td>Above the floor</td><td class="num">${Math.max(0,s.gap)} working days</td></tr></table>
+     <table class="tbl"><tr><td>Finish (last test)</td><td class="num"><b>${fmtY(s.fin)}</b></td></tr><tr><td>Last installation</td><td class="num">${fmt(s.last)}</td></tr><tr><td>First ${esc(tl)} can start</td><td class="num">${fmt(s.first)}</td></tr><tr><td>Half the ${esc(PL(tl))} tested</td><td class="num">${fmt(s.half)}</td></tr>${s.instLate!=null?`<tr><td>Last installation vs installation deadline</td><td class="num">${s.instLate>0?`<b class="warn">${s.instLate} days late</b>`:`${-s.instLate} days early`}</td></tr>`:''}${s.done!=null?`<tr><td>Tested by the project end</td><td class="num">${s.done} of ${s.total}</td></tr><tr><td>Finish vs project end</td><td class="num">${s.projLate>0?`<b class="warn">${s.projLate} days late</b>`:`${-s.projLate} days early`}</td></tr>`:''}<tr><td>Above the floor</td><td class="num">${Math.max(0,s.gap)} working days</td></tr></table>
      <p style="margin:8px 0 2px"><b class="good">Pros</b></p><ul class="tight">${pc[k].pro.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p style="margin:6px 0 2px"><b>Cons</b></p><ul class="tight">${pc[k].con.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
      ${k!=='C'?`<button class="btn sm" data-op="apply:${k}">Apply this order…</button>`:''}</div>`}).join('')}</div>
    <h3 class="sect">${esc(PL(T('link')))} tested over time</h3>${curveSvg(R)}
-   <h3 class="sect">How many ${esc(PL(T('tech').toLowerCase()))}?</h3><table class="tbl"><tr><th class="num">${esc(PL(T('tech')))}</th><th>Finish (Alternative A)</th><th>Last installation</th>${M0.S.end!=null?'<th>Meets the end milestone?</th>':''}</tr>${R.people.rows.map(p=>`<tr><td class="num">${p.pool}${p.pool===M0.pool?' (now)':''}</td><td>${fmtY(WD[p.fin])}</td><td>${fmt(WD[p.last])}</td>${M0.S.end!=null?`<td>${WD[p.fin]<=M0.S.end?'<span class="good">yes</span>':'no'}</td>`:''}</tr>`).join('')}</table>
+   <h3 class="sect">How many ${esc(PL(T('tech').toLowerCase()))}?</h3><table class="tbl"><tr><th class="num">${esc(PL(T('tech')))}</th><th>Finish (Alternative A)</th><th>Last installation</th>${M0.S.instDl!=null?'<th>Installed by the deadline?</th>':''}${M0.S.projEnd!=null?'<th>Meets the project end?</th>':''}</tr>${R.people.rows.map(p=>`<tr><td class="num">${p.pool}${p.pool===M0.pool?' (now)':''}</td><td>${fmtY(WD[p.fin])}</td><td>${fmt(WD[p.last])}</td>${M0.S.instDl!=null?`<td>${WD[p.last]<=M0.S.instDl?'<span class="good">yes</span>':'no'}</td>`:''}${M0.S.projEnd!=null?`<td>${WD[p.fin]<=M0.S.projEnd?'<span class="good">yes</span>':'no'}</td>`:''}</tr>`).join('')}</table>
    <h3 class="sect">Assumptions</h3><ul class="tight">${R.assume.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>
    <h3 class="sect">Installation order</h3><div class="row"><label class="choice"><input type="radio" name="opOrd" value="A" checked> A</label><label class="choice"><input type="radio" name="opOrd" value="B"> B</label><label class="choice"><input type="radio" name="opOrd" value="C"> ${esc(R.curLabel)}</label></div><div id="opOrdT">${orderTable(R,'A')}</div>
    <h3 class="sect">${esc(PL(T('link')))}</h3>${ifTable(R)}`;
@@ -1900,7 +1902,7 @@ function curveSvg(R){const W=900,H=240,pad=40;const ks=[['A','var(--ink)',''],['
   const X=t=>pad+(W-pad-10)*t/maxT,Y=c=>H-24-(H-44)*c/n;let g=`<svg viewBox="0 0 ${W} ${H}" class="opcurve" role="img" aria-label="${esc(PL(T('link')))} tested over time"><line x1="${pad}" y1="${H-24}" x2="${W-10}" y2="${H-24}" stroke="var(--line)"/><line x1="${pad}" y1="20" x2="${pad}" y2="${H-24}" stroke="var(--line)"/>`;
   for(let m=0;m<=4;m++){const t=Math.round(maxT*m/4);g+=`<text x="${X(t)}" y="${H-6}" font-size="12" fill="var(--ink2)" text-anchor="middle">${esc(fmt(R.WD[Math.min(t,R.WD.length-1)]))}</text>`}
   g+=`<text x="${pad-6}" y="24" font-size="12" fill="var(--ink2)" text-anchor="end">${n}</text><text x="${pad-6}" y="${H-24}" font-size="12" fill="var(--ink2)" text-anchor="end">0</text>`;
-  if(R.M0.S.end!=null){const e=idxOf(R.WD,R.M0.S.end);if(e<maxT)g+=`<line x1="${X(e)}" y1="20" x2="${X(e)}" y2="${H-24}" stroke="var(--warn)" stroke-dasharray="3 3"/><text x="${X(e)+4}" y="30" font-size="12" fill="var(--warn)">End milestone</text>`}
+  [[R.M0.S.instDl,'Installation deadline',30],[R.M0.S.projEnd,'Project end',44]].forEach(([d,lab,yy])=>{if(d==null)return;const e=idxOf(R.WD,d);if(e<maxT)g+=`<line x1="${X(e)}" y1="20" x2="${X(e)}" y2="${H-24}" stroke="var(--warn)" stroke-dasharray="3 3"/><text x="${X(e)+4}" y="${yy}" font-size="12" fill="var(--warn)">${lab}</text>`})
   ks.forEach(([k,c,da])=>{const ts=R[k].ifs.map(F=>F.ft).filter(v=>v!=null).sort((a,b)=>a-b);let d=`M${X(0)},${Y(0)}`;ts.forEach((t,i)=>{d+=` L${X(t+1)},${Y(i)} L${X(t+1)},${Y(i+1)}`});g+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2" ${da?`stroke-dasharray="${da}"`:''}/>`});
   g+=`</svg><div class="legend" style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px"><span>── Alternative A</span><span>- - Alternative B</span><span>··· ${esc(R.curLabel)}</span></div>`;return g}
 function applyOrder(k){const R=OPTRES;if(!R)return;const O=R[k];const M0=R.M0;const name=k==='A'?'Alternative A':'Alternative B';const moves=M0.units.filter(u=>!u.done&&u.stepSid&&O.U[u.id].s!=null);
@@ -1955,7 +1957,7 @@ function optClick(e){const b=e.target.closest('[data-op]');if(e.target.id==='opR
   if(!b)return;const a=b.dataset.op;
   if(a==='upHa')uploadHa();else if(a==='upIf')uploadIf();else if(a==='upAv')uploadAv();else if(a.startsWith('tpl:'))template(a.slice(4));
   else if(a==='clrHa'){OPTRES=null;commit(()=>{optData().ha=[]},`${T('container')} list cleared`)}else if(a==='clrIf'){OPTRES=null;commit(()=>{optData().ifc=[]},`${T('link')} list cleared`)}
-  else if(a==='inWb')loadInputHere();else if(a==='inTpl')inputTemplate();else if(a==='xls')optExcel();else if(a==='pdf')optPdf();else if(a.startsWith('apply:'))applyOrder(a.slice(6))}
+  else if(a==='inWb')loadInputHere();else if(a==='inTpl'){if(P.items.length)inputTemplateMissing();else inputTemplate()}else if(a==='xls')optExcel();else if(a==='pdf')optPdf();else if(a.startsWith('apply:'))applyOrder(a.slice(6))}
 function optChange(e){const t=e.target;if(t.name==='opOrd'&&OPTRES){$('opOrdT').innerHTML=orderTable(OPTRES,t.value);return}
   if(t.classList.contains('opS')){const k=t.dataset.k;let v=t.type==='checkbox'?t.checked:t.type==='date'?isoToDn(t.value):t.type==='text'?t.value.trim():+t.value;if(t.type==='number'&&!(v>=0))return;OPTRES=null;commit(()=>{optData().set[k]=v},`Shortest path setting ${k} = ${t.type==='date'?(t.value||'none'):v}`,true);return}
   if(t.classList.contains('opT')){const n=t.dataset.t,k=t.dataset.k;const v=t.type==='date'?isoToDn(t.value):t.value===''?null:Math.max(0,+t.value);OPTRES=null;commit(()=>{const o=optData();let r=o.teams.find(x=>x.name===n);if(!r)o.teams.push(r={name:n});if(v==null)delete r[k];else r[k]=v},`Team ${n}: ${k} = ${t.value||'default'}`,true)}}
@@ -1981,7 +1983,7 @@ function resolveAfter(ifcs,rows,defAfter,problems){const byKey={};ifcs.forEach(I
 const M0name=I=>`${I.a} / ${I.b}`;
 
 /* ============ Rev 0.3: one input workbook ============ */
-const IN_SET={'technicians':'tech','technicians installing':'tech','hours a day':'hpd','crew per installation':'instCrew','technicians per interface':'ifTech','engineers per interface':'ifEng','hours per interface':'ifHours','integration share %':'intShare','integration share':'intShare','hub %':'hubPct','hubs %':'hubPct','end milestone':'end','default after':'defAfter','project name':'name','project start':'start'};
+const IN_SET={'technicians':'tech','technicians installing':'tech','hours a day':'hpd','crew per installation':'instCrew','technicians per interface':'ifTech','engineers per interface':'ifEng','hours per interface':'ifHours','integration share %':'intShare','integration share':'intShare','hub %':'hubPct','hubs %':'hubPct','end milestone':'projEnd','installation deadline':'instDl','project end':'projEnd','default after':'defAfter','project name':'name','project start':'start'};
 function isInputBook(wb){const ks=Object.keys(wb).map(k=>k.toLowerCase());return ks.includes('items')&&(ks.includes('parts')||ks.includes('interfaces')||ks.includes('systems'))&&!ks.includes('project')}
 function readInputBook(wb){const get=n=>{const k=Object.keys(wb).find(x=>x.toLowerCase()===n.toLowerCase());return k?rowsOf(wb[k]):null};const col=(r,...names)=>{for(const n of names){const k=Object.keys(r).find(x=>x.toLowerCase().trim()===n);if(k!=null&&toStr(r[k])!=='')return r[k]}return null};
   const P2={problems:[],sys:{},items:[],parts:{},ha:[],ifc:[],teams:[],set:{},cal:[],tabs:[]};const pr=P2.problems;
@@ -1997,7 +1999,7 @@ function readInputBook(wb){const get=n=>{const k=Object.keys(wb).find(x=>x.toLow
   const If=get('Interfaces');if(If){P2.tabs.push('Interfaces');If.forEach((r,i)=>{const a=toStr(col(r,'system a','a')),b=toStr(col(r,'system b','b'));if(!a&&!b)return;if(!sysKey(a)||!sysKey(b)){pr.push(`Interfaces row ${i+2}: can’t read both system numbers`);return}if(sysKey(a)===sysKey(b)){pr.push(`Interfaces row ${i+2}: a system linked to itself`);return}P2.ifc.push({a,b,team:toStr(col(r,'team','crew','owner')),after:toStr(col(r,'after','waits for'))})})}
   const Tm=get('Teams');if(Tm){P2.tabs.push('Teams');Tm.forEach(r=>{const n=toStr(col(r,'team','name'));if(!n)return;const t={name:n};const e=toNum(col(r,'engineers')),c=toNum(col(r,'technicians')),d=toDn(col(r,'available from','start')),bg=toNum(col(r,'hours budget','budget'));if(e!=null)t.eng=e;if(c!=null)t.tech=c;if(d!=null)t.avail=d;if(bg!=null)t.budget=bg;P2.teams.push(t)})}
   const St=get('Settings');if(St){P2.tabs.push('Settings');St.forEach((r,i)=>{const k0=toStr(col(r,'setting'));if(!k0)return;const k=IN_SET[k0.toLowerCase()]||k0;const raw=col(r,'value');
-    if(k==='end'||k==='start')P2.set[k]=toDn(raw);else if(k==='defAfter'||k==='name')P2.set[k]=toStr(raw);else{const v=toNum(raw);if(v==null){pr.push(`Settings row ${i+2}: ${k0} needs a number`);return}P2.set[k]=v}})}
+    if(k==='instDl'||k==='projEnd'||k==='start'){if(raw==null||toStr(raw)==='')return;P2.set[k]=toDn(raw)}else if(k==='hpd'||k==='tech'){const v=toNum(raw);if(v!=null)P2.set[k]=v}else if(k==='defAfter'||k==='name')P2.set[k]=toStr(raw);else{const v=toNum(raw);if(v==null){pr.push(`Settings row ${i+2}: ${k0} needs a number`);return}P2.set[k]=v}})}
   const Ca=get('Calendar');if(Ca){P2.tabs.push('Calendar');Ca.forEach(r=>{const d=toDn(col(r,'date','non-working date'));if(d!=null)P2.cal.push({dn:d,reason:toStr(col(r,'reason'))||'Non-working day'})})}
   // cross-checks
   P2.ha.forEach(([a],i)=>{if(tagSet.size&&!tagSet.has(a)&&!(P&&P.items&&P.items.some(x=>x.id===a)))pr.push(`Higher Assemblies: ${a} isn’t in the Items list`)});
@@ -2012,7 +2014,7 @@ function inputSummary(D){const L=[];if(D.tabs.length)L.push(`Tabs found: ${D.tab
 function applyInputOpt(p,D){p.opt=p.opt&&typeof p.opt==='object'?p.opt:{};const o=p.opt;if(D.ha.length)o.ha=D.ha;if(D.ifc.length)o.ifc=D.ifc;
   if(D.teams.length){o.teams=o.teams||[];D.teams.forEach(t=>{const i=o.teams.findIndex(x=>x.name===t.name);if(i>=0)o.teams[i]=Object.assign(o.teams[i],t);else o.teams.push(t)})}
   if(Object.keys(D.sys).length)o.sys=Object.assign(o.sys||{},D.sys);
-  o.set=o.set||{};['tech','instCrew','ifTech','ifEng','ifHours','intShare','hubPct','end','defAfter'].forEach(k=>{if(D.set[k]!=null)o.set[k]=D.set[k]});
+  o.set=o.set||{};['tech','instCrew','ifTech','ifEng','ifHours','intShare','hubPct','instDl','projEnd','defAfter'].forEach(k=>{if(D.set[k]!=null)o.set[k]=D.set[k]});
   if(D.cal.length){const have=new Set((p.cal||[]).map(c=>c.dn));p.cal=p.cal||[];D.cal.forEach(c=>{if(!have.has(c.dn)){p.cal.push(c);have.add(c.dn)}})}}
 function newFromInput(D,fname){const pr=PROFILE;const p=blankProject(D.set.name||String(fname||'New project').replace(/\.xlsx$/i,''),D.set.start??TODAY);
   if(pr.cal.bc)BC_HOL.forEach(([d,r])=>p.cal.push({dn:isoToDn(d),reason:r}));shutdownDays(pr).forEach(dn=>p.cal.push({dn,reason:'Shutdown'}));
@@ -2024,12 +2026,13 @@ function newFromInput(D,fname){const pr=PROFILE;const p=blankProject(D.set.name|
     const o={hours:x.h};if(x.crew)o.crew=Math.max(1,Math.round(x.crew));if(x.af!=null||/^installed|^done/i.test(x.status)){o.af=x.af??TODAY;o.as=x.as??o.af}else if(x.as!=null||x.pct>0){o.as=x.as??TODAY;if(x.pct>0)o.pct=Math.min(99,x.pct)}
     const it={id,name:x.name,type:'Y1',group:gid[g],ord:ord++,start:null,notes:'',steps:{S1:o},fields:{F1:D.sys[k]||x.sys,F2:x.pn}};if(x.avail!=null)it.avail=x.avail;p.items.push(it)});
   applyInputOpt(p,D);p.changes=[{when:stamp(),what:`New project from input workbook ${fname}: ${inputSummary(D)}`}];p.guide={on:false,skip:[]};return p}
-function mergeInput(D,fname){OPTRES=null;commit(()=>{applyInputOpt(P,D);const have=new Set(P.items.map(i=>i.id));let added=0;
+function mergeInput(D,fname,diffs){OPTRES=null;commit(()=>{applyInputOpt(P,D);if(diffs)spApplyItemDiffs(D,diffs);const have=new Set(P.items.map(i=>i.id));let added=0;
   if(D.items.length){let ty=P.types.find(t=>t.id==='YIN');if(!ty){const r=techRole();ty={id:'YIN',name:'Install (from input workbook)',steps:[{id:'S1',name:'Install',role:r?r.id:'',hours:0,crew:1,wait:0}],fields:[{id:'F1',label:'System'},{id:'F2',label:'Part number'}]}}
     D.items.forEach(x=>{if(have.has(x.tag)){const it=P.items.find(i=>i.id===x.tag);if(it.avail==null&&x.avail!=null)it.avail=x.avail;return}
       if(!P.types.includes(ty))P.types.push(ty);P.items.push({id:x.tag,name:x.name,type:'YIN',group:'',ord:P.items.length,start:null,notes:'',steps:{S1:{hours:x.h}},fields:{F1:D.sys[sysKey(x.sys)]||x.sys,F2:x.pn},avail:x.avail??undefined});added++})}
   D.added=added},`Input workbook ${fname} loaded: ${inputSummary(D)}${D.items.length?` ${D.added||0} new ${PL(T('item').toLowerCase())} added; statuses and actuals unchanged.`:''}`);OPTRES=null}
 function openInputBook(wb,fname,merge){let D;try{D=readInputBook(wb)}catch(e){console.error(e);toast('Could not read that workbook: '+e.message);return}
+  if(merge){D._wb=wb;spReviewInput(D,fname);return}
   const fresh=!merge;const go=()=>{if(fresh){loadProject(newFromInput(D,fname),'');setView('opt')}else{mergeInput(D,fname);setView('opt')}};
   modal(1,`<h2>${fresh?'New project from input workbook':'Load input workbook into this schedule'}</h2><p>${esc(inputSummary(D))}</p>
    ${fresh?'':'<p class="note">Statuses and actual dates stay as they are in this schedule. From the Items tab only new items (and missing Available from dates) are taken.</p>'}
@@ -2049,7 +2052,7 @@ async function inputTemplate(){const Tt='s',D='d',N='n';const tl=T('link'),ti=T(
     ['Default After (Settings tab)','Setting “Default After”, Value 431.10 / all = every integration with a blank After waits for all of 431.10’s integrations (431.10’s own don’t wait on themselves; filled-in rows keep their own rule).'],
     ['What “wait” means','The other integration step is finished (not its official test).'],
     ['Teams','Team, Engineers, Technicians, Available from, Hours budget. Blank = profile defaults (2 engineers, 2 technicians; 40 h per interface).'],
-    ['Settings','Setting and Value: Project name, Project start, Technicians, Hours a day, Crew per installation, Technicians per interface, Engineers per interface, Hours per interface, Integration share %, Hub %, End milestone, Default After.'],
+    ['Settings','Setting and Value: Project name, Project start, Technicians, Hours a day, Crew per installation, Technicians per interface, Engineers per interface, Hours per interface, Integration share %, Hub %, Installation deadline (optional: checked against the last installation), Project end (optional: checked against the finish), Default After.'],
     ['Calendar','Date and Reason for each non-working day (holidays and the shutdown from the business profile are added for a new project).'],
     ['Checking','When the file is opened, the app lists anything it can’t use (unknown part numbers, unreadable system numbers, After pairs that aren’t on the Interfaces tab, loops) before anything loads.']];
   const sh=[{name:'Read Me',cols:[{h:'Topic',w:34,t:Tt},{h:'How to fill it in',w:120,t:Tt}],rows:rm},
@@ -2059,9 +2062,178 @@ async function inputTemplate(){const Tt='s',D='d',N='n';const tl=T('link'),ti=T(
     {name:'Higher Assemblies',cols:[{h:'Higher assembly',w:20,t:Tt},{h:'Tag inside',w:20,t:Tt}],rows:[['428.04-E0000','431.10-E0101']]},
     {name:'Interfaces',cols:[{h:'System A',w:30,t:Tt},{h:'System B',w:30,t:Tt},{h:'Team',w:14,t:Tt},{h:'After',w:30,t:Tt}],rows:[['431.10','428.04','Team 1',''],['432.20','433.30','Team 2','431.10 / 428.04']]},
     {name:'Teams',cols:[{h:'Team',w:14,t:Tt},{h:'Engineers',w:10,t:N},{h:'Technicians',w:11,t:N},{h:'Available from',w:14,t:D},{h:'Hours budget',w:12,t:N}],rows:[['Team 1',2,2,null,null]]},
-    {name:'Settings',cols:[{h:'Setting',w:26,t:Tt},{h:'Value',w:20,t:Tt}],rows:[['Technicians','4'],['End milestone','2027-12-17'],['Default After','']]},
+    {name:'Settings',cols:[{h:'Setting',w:26,t:Tt},{h:'Value',w:20,t:Tt}],rows:[['Technicians','4'],['Installation deadline',''],['Project end','2027-12-17'],['Default After','']]},
     {name:'Calendar',cols:[{h:'Date',w:14,t:D},{h:'Reason',w:30,t:Tt}],rows:[[isoToDn('2027-03-12'),'Example: site closed']]}];
   if(await dlBlob(writeXlsx(sh),'Schedule Path - Input workbook template.xlsx'))toast('Template ready')}
+
+/* ============ Rev 0.4: deadlines, readiness, pre-filled template, differences review, Project import check and read-back ============ */
+const nS=(n,w)=>`${n} ${n===1?w:PL(w)}`;
+const SP_DATEK=new Set(['end','instDl','projEnd']);
+/* ---------- input workbook: readiness, differences ---------- */
+function spInstallStep(it){const ty=M.type[it.type];if(!ty||!ty.steps.length)return null;const r=techRole();return(ty.steps.find(s=>/install/i.test(s.name)&&(!r||s.role===r.id))||ty.steps.find(s=>/install/i.test(s.name))||ty.steps[0])}
+function spInstallHours(it){const s=spInstallStep(it);if(!s)return null;const o=(it.steps||{})[s.id]||{};return o.hours??s.hours??0}
+function spPartField(it){const ty=M.type[it.type]||{fields:[]};const f=(ty.fields||[]).find(f=>/part/i.test(f.label||''));return f?f.id:null}
+function spSysLabels(){const L={};P.items.forEach(it=>{const s=itemSystem(it);if(s&&s.key&&!L[s.key])L[s.key]=s.label||s.key});Object.assign(L,optData().sys||{});return L}
+function spReadiness(D){const o=optData();const have=P.items.length>0;const inWb=n=>D?D.tabs.includes(n)?'yes':'—':null;
+  const R=[['Systems',Object.keys(o.sys||{}).length?'have':'opt','System names. Optional: names already come from each item’s system field.'],
+    ['Items',have?'have':'req',have?'Held: the items, statuses and actual dates come from this schedule; only new items are added.':'Required for a new project.'],
+    ['Parts',have?'have':'req','Install hours per part number.'+(have?' Held: hours are on the items; differences are shown for you to decide.':'')],
+    ['Higher Assemblies',o.ha.length?'have':'req','Each rack or console and the tags inside it (tells which systems it serves).'],
+    ['Interfaces',o.ifc.length?'have':'req','System pairs, with Team and After.'],
+    ['Teams',o.teams.length?'have':'opt','Integration teams. Optional: blank uses the business profile’s defaults.'],
+    ['Settings',have?'have':'opt','Technicians, crews, Installation deadline, Project end, Default After.'+(have?' Differences are shown for you to decide.':'')],
+    ['Calendar',(P.cal||[]).length?'have':'opt','Non-working days.'+(have?' New dates are added.':'')]];
+  return R.map(([tab,st,what])=>({tab,st,what,wb:inWb(tab)}))}
+const SP_RD={have:'Already have',req:'Required',opt:'Optional'};
+function spReadinessHtml(D){return`<div class="tablewrap" style="overflow:auto"><table class="tbl"><tr><th>Tab</th><th>This schedule</th>${D?'<th>In the workbook</th>':''}<th>What it’s for</th></tr>${spReadiness(D).map(r=>`<tr><td><b>${esc(r.tab)}</b></td><td><span class="rd rd-${r.st}">${SP_RD[r.st]}</span></td>${D?`<td>${r.wb}</td>`:''}<td class="note">${esc(r.what)}</td></tr>`).join('')}</table></div>`}
+const SP_SETN={tech:'Technicians',hpd:'Hours a day',instCrew:'Crew per installation',ifTech:'Technicians per interface',ifEng:'Engineers per interface',ifHours:'Hours per interface',intShare:'Integration share %',hubPct:'Hubs %',instDl:'Installation deadline',projEnd:'Project end',defAfter:'Default After'};
+function spDiffInput(D){const out=[];const o=optData();const show=(k,v)=>v==null||v===''?'(blank)':SP_DATEK.has(k)?fmtY(v):String(v);
+  const byPn={};P.items.forEach(it=>{const f=spPartField(it);const pn=f?(it.fields||{})[f]:null;if(!pn||D.parts[pn]==null)return;const h=spInstallHours(it);if(h!=null&&Math.abs(h-D.parts[pn])>1e-9)(byPn[pn]??=[]).push(it)});
+  for(const pn in byPn){const hs=[...new Set(byPn[pn].map(spInstallHours))];out.push({k:'part',id:pn,label:`Part ${pn}: install hours (${nS(byPn[pn].length,T('item').toLowerCase())})`,old:hs.map(h=>r1(h)+' h').join(', '),new:r1(D.parts[pn])+' h',take:false})}
+  const labs=spSysLabels();for(const k in D.sys){const cur=labs[k];if(!cur||!D.sys[k])continue;if(cur.toLowerCase()!==D.sys[k].toLowerCase())out.push({k:'sys',id:k,label:`System ${cur.split(' - ')[0]}: name`,old:cur,new:D.sys[k],take:false})}
+  const byId={};P.items.forEach(i=>byId[i.id]=i);
+  for(const x of D.items){const it=byId[x.tag];if(!it)continue;if(x.name&&x.name!==x.tag&&x.name!==it.name)out.push({k:'iname',id:x.tag,label:`${x.tag}: name`,old:it.name,new:x.name,take:false});
+    const f=spPartField(it);if(f&&x.pn&&x.pn!==((it.fields||{})[f]||''))out.push({k:'ipart',id:x.tag,label:`${x.tag}: part number`,old:(it.fields||{})[f]||'(blank)',new:x.pn,take:false});
+    const s=spInstallStep(it);if(s&&x.crew>=1){const cur=((it.steps||{})[s.id]||{}).crew??s.crew??1;if(Math.round(x.crew)!==cur)out.push({k:'icrew',id:x.tag,label:`${x.tag}: crew`,old:String(cur),new:String(Math.round(x.crew)),take:false})}}
+  const r=techRole();for(const k in SP_SETN){if(D.set[k]==null)continue;const cur=k==='hpd'?(r?+r.hpd:null):o.set[k];const v=D.set[k];if(cur==null||cur===''){out.push({k:'set',id:k,label:`Setting: ${SP_SETN[k]}`,old:'(blank)',new:show(k,v),take:true,auto:true});continue}if(cur!==v)out.push({k:'set',id:k,label:`Setting: ${SP_SETN[k]}`,old:show(k,cur),new:show(k,v),take:false})}
+  const whole=(key,name,cur,nw)=>{if(cur.length&&nw.length&&JSON.stringify(cur)!==JSON.stringify(nw))out.push({k:'whole',id:key,label:`${name} (whole tab)`,old:`${cur.length} rows`,new:`${nw.length} rows`,take:false})};
+  whole('ha','Higher assemblies list',o.ha,D.ha);whole('ifc','Interface list',o.ifc,D.ifc);whole('teams','Teams list',o.teams,D.teams);
+  return out}
+function spReviewInput(D,fname){const diffs=spDiffInput(D);const ask=diffs.filter(x=>!x.auto);const have=new Set(P.items.map(i=>i.id));const nNew=D.items.filter(x=>!have.has(x.tag)).length;const ign=D.items.filter(x=>have.has(x.tag)&&(x.status||x.af!=null||x.as!=null||x.pct!=null)).length;
+  const c=modal(1,`<h2>Load input workbook</h2><p class="note">${esc(fname)} · ${esc(inputSummary(D))}</p>
+   ${D.problems.length?`<p class="warn">${D.problems.length} thing${D.problems.length===1?'':'s'} to check (rows with problems are skipped or loaded as noted):</p><ul class="tight">${D.problems.slice(0,15).map(p=>`<li>${esc(p)}</li>`).join('')}${D.problems.length>15?`<li>… and ${D.problems.length-15} more</li>`:''}</ul>`:'<p class="good">No errors found.</p>'}
+   <h3 class="sect">Readiness</h3>${spReadinessHtml(D)}
+   <p class="note">${nNew?`${nS(nNew,'new '+T('item').toLowerCase())} will be added. `:''}Statuses and actual dates always come from this schedule${ign?` (${ign} in the workbook have a status or dates; they’re ignored)`:''}.</p>
+   <h3 class="sect">Differences to decide${ask.length?` (${ask.length})`:''}</h3>${diffs.length?`${ask.length>1?'<div class="row" style="display:flex;gap:8px;margin-bottom:6px"><button class="btn sm" id="cxKeep">Keep all existing</button><button class="btn sm" id="cxTake">Take all new</button></div>':''}<div class="tablewrap" style="max-height:300px;overflow:auto"><table class="tbl"><tr><th>What</th><th>This schedule</th><th>Workbook</th><th></th></tr>${diffs.map((x,i)=>`<tr><td>${esc(x.label)}</td><td>${esc(x.old)}</td><td>${esc(x.new)}</td><td style="white-space:nowrap">${x.auto?'<span class="note">added (was blank)</span>':`<label><input type="radio" name="cx${i}" value="keep" checked> Keep</label> <label><input type="radio" name="cx${i}" value="take"> Take new</label>`}</td></tr>`).join('')}</table></div>`:'<p class="good">None: the workbook agrees with this schedule.</p>'}
+   <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn" id="inNew">New project instead…</button><button class="btn add" id="inGo">Load</button></div>`,true);
+  const all=v=>c.querySelectorAll('input[type=radio][value='+v+']').forEach(r=>r.checked=true);if($('cxKeep')){$('cxKeep').onclick=()=>all('keep');$('cxTake').onclick=()=>all('take')}
+  $('inNew').onclick=()=>{closeM(1);openInputBook(D._wb,fname,false)};
+  $('inGo').onclick=()=>{diffs.forEach((x,i)=>{if(x.auto)return;const r=c.querySelector(`input[name=cx${i}]:checked`);x.take=!!r&&r.value==='take'});closeM(1);
+    // what is kept stays out of the workbook data before it is merged
+    for(const x of diffs){if(x.take)continue;if(x.k==='sys')delete D.sys[x.id];else if(x.k==='set')delete D.set[x.id];else if(x.k==='whole')D[x.id]=[]}
+    mergeInput(D,fname,diffs);setView('opt')}}
+function spApplyItemDiffs(D,diffs){const r=techRole();let n=0;for(const x of diffs){if(!x.take)continue;
+  if(x.k==='part'){P.items.forEach(it=>{const f=spPartField(it);if(!f||(it.fields||{})[f]!==x.id)return;const s=spInstallStep(it);if(!s)return;it.steps=it.steps||{};(it.steps[s.id]=it.steps[s.id]||{}).hours=D.parts[x.id]});n++}
+  else if(x.k==='iname'){const it=P.items.find(i=>i.id===x.id);if(it){it.name=x.new;n++}}
+  else if(x.k==='ipart'){const it=P.items.find(i=>i.id===x.id);const f=it&&spPartField(it);if(f){it.fields=it.fields||{};it.fields[f]=x.new;if(D.parts[x.new]!=null){const s=spInstallStep(it);if(s){it.steps=it.steps||{};(it.steps[s.id]=it.steps[s.id]||{}).hours=D.parts[x.new]}}n++}}
+  else if(x.k==='icrew'){const it=P.items.find(i=>i.id===x.id);const s=it&&spInstallStep(it);if(s){it.steps=it.steps||{};(it.steps[s.id]=it.steps[s.id]||{}).crew=+x.new;n++}}
+  else if(x.k==='set'&&x.id==='hpd'&&r){r.hpd=D.set.hpd;n++}
+  else if(x.k==='sys'){P.groups.forEach(g=>{if(g.name===x.old)g.name=x.new});n++}}
+  return n}
+/* ---------- deadlines ---------- */
+function spDl(){const s=optData().set;return{inst:s.instDl??null,proj:s.projEnd??null}}
+/* ---------- Microsoft Project XML ---------- */
+const XML_TEXT1='188743731';
+function xmlKid(el,n){if(!el)return null;for(const c of el.children)if(c.localName===n)return c;return null}
+function xmlTxt(el,n){const k=xmlKid(el,n);return k?k.textContent.trim():null}
+function xmlDn(s){return s?isoToDn(s.slice(0,10)):null}
+function xmlHours(s){if(!s)return null;const m=/PT(\d+(?:\.\d+)?)H(\d+(?:\.\d+)?)M(\d+(?:\.\d+)?)S/.exec(s);return m?(+m[1])+(+m[2])/60+(+m[3])/3600:null}
+function readProjectXml(text){const doc=new DOMParser().parseFromString(text,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('not a readable XML file');
+  const Pj=doc.documentElement;if(!Pj||Pj.localName!=='Project')throw new Error('not a Microsoft Project XML file');
+  let t1Field=XML_TEXT1;const EAs=xmlKid(Pj,'ExtendedAttributes');if(EAs)for(const e of EAs.children){if(xmlTxt(e,'FieldName')==='Text1')t1Field=xmlTxt(e,'FieldID')||t1Field}
+  const tasks=[],byUid={};const tk=xmlKid(Pj,'Tasks');
+  if(tk)for(const Tk of tk.children){if(Tk.localName!=='Task')continue;const uid=xmlTxt(Tk,'UID');if(uid==='0'||xmlTxt(Tk,'IsNull')==='1')continue;
+    let t1=null;const preds=[];for(const c of Tk.children){if(c.localName==='ExtendedAttribute'&&xmlTxt(c,'FieldID')===t1Field)t1=xmlTxt(c,'Value');if(c.localName==='PredecessorLink')preds.push(xmlTxt(c,'PredecessorUID'))}
+    const o={uid,id:+xmlTxt(Tk,'ID')||null,name:xmlTxt(Tk,'Name')||'',summary:xmlTxt(Tk,'Summary')==='1',milestone:xmlTxt(Tk,'Milestone')==='1',t1:t1?t1.trim():null,start:xmlDn(xmlTxt(Tk,'Start')),finish:xmlDn(xmlTxt(Tk,'Finish')),as:xmlDn(xmlTxt(Tk,'ActualStart')),af:xmlDn(xmlTxt(Tk,'ActualFinish')),
+      pct:xmlTxt(Tk,'PercentComplete')!=null?+xmlTxt(Tk,'PercentComplete'):null,work:xmlHours(xmlTxt(Tk,'Work')),notes:xmlTxt(Tk,'Notes'),predUids:preds};tasks.push(o);byUid[uid]=o}
+  tasks.forEach(t=>{t.preds=t.predUids.map(u=>byUid[u]?(byUid[u].t1||'#'+byUid[u].id):null).filter(Boolean)});
+  const res=[];const rs=xmlKid(Pj,'Resources');if(rs)for(const R of rs.children){if(R.localName!=='Resource'||xmlTxt(R,'UID')==='0')continue;const nm=xmlTxt(R,'Name');if(nm)res.push({name:nm,max:xmlTxt(R,'MaxUnits')!=null?+xmlTxt(R,'MaxUnits'):null})}
+  const calUid=xmlTxt(Pj,'CalendarUID');const off=new Set();const cals=xmlKid(Pj,'Calendars');
+  if(cals)for(const K of cals.children){if(K.localName!=='Calendar')continue;if(calUid&&xmlTxt(K,'UID')!==calUid)continue;const addR=(a,b)=>{const s=xmlDn(a),e=xmlDn(b);if(s==null)return;for(let d=s;d<=(e??s)&&d-s<400;d++)off.add(d)};
+    const ex=xmlKid(K,'Exceptions');if(ex)for(const E of ex.children){if(xmlTxt(E,'DayWorking')==='1')continue;const tp=xmlKid(E,'TimePeriod');if(tp)addR(xmlTxt(tp,'FromDate'),xmlTxt(tp,'ToDate'))}
+    const wd=xmlKid(K,'WeekDays');if(wd)for(const W of wd.children){if(xmlTxt(W,'DayType')!=='0'||xmlTxt(W,'DayWorking')==='1')continue;const tp=xmlKid(W,'TimePeriod');if(tp)addR(xmlTxt(tp,'FromDate'),xmlTxt(tp,'ToDate'))}}
+  return{tasks,res,off,saved:xmlTxt(Pj,'LastSaved')||xmlTxt(Pj,'CreationDate')}}
+function readExportBook(sh){const g=sh.Tasks;if(!g)throw new Error('no “Tasks” tab: pick the export file made by Schedule Path');const rows=rowsOf(g);const byId={};
+  const out=rows.map(r=>{const o={id:toNum(r.ID),name:toStr(r.Name),t1:toStr(r.Text1)||null,as:anyDate(r['Actual Start']),af:anyDate(r['Actual Finish']),pct:anyPct(r['% Complete']),work:r.Work!=null&&r.Work!==''?parseFloat(String(r.Work)):null,milestone:/^yes$/i.test(toStr(r.Milestone)),cd:anyDate(r['Constraint Date']),plan:anyDate(r.Start1),predIds:String(r.Predecessors??'').split(',').map(s=>parseInt(s,10)).filter(n=>isFinite(n)),grp:!toStr(r.Duration)};byId[o.id]=o;return o});
+  out.forEach(o=>{o.preds=o.predIds.map(i=>byId[i]?(byId[i].t1||'#'+i):null).filter(Boolean)});
+  const cal=sh.Calendar?rowsOf(sh.Calendar).map(r=>anyDate(r['Non-working date'])).filter(d=>d!=null):[];
+  const res=sh.Resources?rowsOf(sh.Resources).map(r=>({name:toStr(r.Name),max:parseFloat(String(r['Max Units']||'').replace('%',''))/100})).filter(r=>r.name):[];
+  return{rows:out,cal,res}}
+async function currentAsExport(){return readExportBook(await readXlsx(await buildProjectXlsx({mode:'sched'}).arrayBuffer()))}
+const BK={prob:'Import problem',exp:'Expected change',edit:'Edit made in Project',since:'Changed in Schedule Path since',check:'Check'};
+function checkImport(X,E,ref){const out=[];const add=(b,t1,name,field,ev,pv,note)=>out.push({b,t1,name,field,ev:ev??'',pv:pv??'',note:note||''});const f=d=>d==null?'(blank)':dnToIso(d);
+  const xBy={},dup=new Set();for(const t of X.tasks){if(!t.t1)continue;if(xBy[t.t1])dup.add(t.t1);else xBy[t.t1]=t}
+  const since=[];if(ref==='plan'&&X.saved){const cut=X.saved.slice(0,16).replace('T',' ');for(const c of P.changes||[])if(c.when&&c.when>cut)since.push(String(c.what||''))}
+  const probOr=t1=>{if(ref!=='plan'||!since.length)return'prob';const id=String(t1).split(' ')[0];return since.some(w=>w.includes(id))?'since':'prob'};
+  let matched=0,refN=0,done=0,doneOk=0;
+  for(const r of E.rows){if(!r.t1||r.grp)continue;refN++;const x=xBy[r.t1];if(!x){add(probOr(r.t1),r.t1,r.name,'Task','present','missing','In the export but not in Project');continue}matched++;
+    if(r.pct===100){done++;let ok=true;
+      if(x.pct!==100){ok=false;add(probOr(r.t1),r.t1,r.name,'% Complete',100,x.pct??'(blank)','Finished work lost its 100%')}
+      if(r.af!=null&&x.af!==r.af){ok=false;add(probOr(r.t1),r.t1,r.name,'Actual Finish',f(r.af),f(x.af),x.af==null?'Actual Finish not carried over':'Actual Finish changed')}
+      if(r.as!=null&&x.as!==r.as){ok=false;add(probOr(r.t1),r.t1,r.name,'Actual Start',f(r.as),f(x.as),'Actual Start changed')}else if(r.as==null&&x.as!=null&&r.af!=null&&x.as!==r.af)add('exp',r.t1,r.name,'Actual Start','(blank)',f(x.as),'Filled in by Project');
+      if(ok)doneOk++}
+    else{if(r.pct!=null&&r.pct>0&&x.pct!==r.pct)add((x.pct??0)<r.pct?probOr(r.t1):'edit',r.t1,r.name,'% Complete',r.pct,x.pct??'(blank)',(x.pct??0)<r.pct?'Progress lower than exported':'Progress updated in Project');
+      else if((r.pct||0)===0&&(x.pct||0)>0)add('edit',r.t1,r.name,'% Complete',0,x.pct,'Progress entered in Project');
+      if(r.plan!=null&&x.start!=null&&x.start!==r.plan&&!x.summary)add('exp',r.t1,r.name,'Start',f(r.plan),f(x.start),'Scheduled or levelled by Project')}
+    if(r.work!=null&&r.work>0&&r.pct!==100){if(!(x.work>0))add(probOr(r.t1),r.t1,r.name,'Work',r.work+' h',x.work==null?'(blank)':r1(x.work)+' h','Work hours not carried over');else if(Math.abs(x.work-r.work)>0.05)add('edit',r.t1,r.name,'Work',r.work+' h',r1(x.work)+' h','Hours changed in Project')}
+    if(r.preds.length){const xs=new Set(x.preds);const miss=r.preds.filter(p=>!xs.has(p));if(!x.preds.length)add('prob',r.t1,r.name,'Predecessors',r.preds.join('; '),'(none)','Links not carried over');else if(miss.length||x.preds.length!==r.preds.length)add('edit',r.t1,r.name,'Predecessors',r.preds.join('; '),x.preds.join('; '),'Links changed in Project')}
+    if(r.milestone&&r.cd!=null&&x.start!=null&&x.start<r.cd)add('prob',r.t1,r.name,'Start',f(r.cd),f(x.start),'Milestone earlier than its fixed date');
+    if(r.name&&x.name&&r.name.trim()!==x.name.trim())add('edit',r.t1,r.name,'Name',r.name,x.name,'Renamed in Project')}
+  dup.forEach(k=>add('prob',k,xBy[k].name,'Text1','unique','used more than once','Duplicate Text1: the Friday merge would update the wrong task'));
+  const refSet=new Set(E.rows.map(r=>r.t1).filter(Boolean));let added=0;
+  for(const x of X.tasks){if(x.summary)continue;if(!x.t1){added++;add('edit','',x.name,'Task','','added in Project','No Text1: added in Project, or Text1 lost (it can’t be merged)');continue}if(!refSet.has(x.t1))add('edit',x.t1,x.name,'Task','','added in Project','Not in the export')}
+  for(const r of E.res){const x=X.res.find(q=>q.name.toLowerCase()===r.name.toLowerCase());if(!x)add('prob','',r.name,'Resource','present','missing','Resource not in Project');else if(x.max!=null&&isFinite(r.max)&&Math.abs(x.max-r.max)>1e-6)add('edit','',r.name,'Max Units',Math.round(r.max*100)+'%',Math.round(x.max*100)+'%','Crew size changed in Project')}
+  const wk=E.cal.filter(d=>{const w=new Date(d*DAY).getUTCDay();return w!==0&&w!==6});const missCal=wk.filter(d=>!X.off.has(d));
+  if(missCal.length)add('prob','','Project calendar','Non-working days',`${wk.length} dates`,`${missCal.length} missing`,`Not marked non-working in Project, e.g. ${missCal.slice(0,6).map(f).join(', ')}${missCal.length>6?'…':''}`);
+  const xFin=Math.max(0,...X.tasks.filter(t=>!t.summary&&t.t1).map(t=>t.finish||0));let finNote=null;
+  if(isFinite(C.PF)&&xFin>0){const gap=Math.abs(wdBetween(Math.min(C.PF,xFin),Math.max(C.PF,xFin)))-1;finNote={lev:C.PF,xFin,gap};if(gap>10)add('check','','Project finish','Finish',f(C.PF)+' (Schedule Path)',f(xFin),`${gap} working days apart: worth a look (more than about two weeks can mean something didn’t come across)`)}
+  const n=b=>out.filter(x=>x.b===b).length;
+  return{out,ok:n('prob')===0,counts:{prob:n('prob'),exp:n('exp'),edit:n('edit'),since:n('since'),check:n('check')},refN,matched,done,doneOk,xTasks:X.tasks.filter(t=>!t.summary).length,added,dup:dup.size,finNote,ref}}
+function checkVerdictLine(K){return K.ok?`Import OK, ready to use: ${K.matched} of ${K.refN} tasks matched, ${K.doneOk} of ${K.done} finished tasks intact.`:`${nS(K.counts.prob,'import problem')} found: not ready to use yet.`}
+function checkWorkbook(K,fx,fe){const Tt='s';const sum=[['Verdict',K.ok?'PASS: import OK, ready to use':'FAIL: '+nS(K.counts.prob,'import problem')],['Project file',fx],['Compared with',K.ref==='plan'?'Schedule Path’s current plan':fe],['Checked',`${stamp()} · Schedule Path ${BUILD}`],
+  ['Tasks in the reference',K.refN],['Matched in Project (on Text1)',K.matched],['Finished tasks intact',`${K.doneOk} of ${K.done}`],['Tasks in Project (not summary)',K.xTasks],['Duplicate Text1',K.dup],['Import problems',K.counts.prob],['Edits made in Project',K.counts.edit],...(K.ref==='plan'?[['Changed in Schedule Path since',K.counts.since]]:[]),['Expected changes',K.counts.exp],['To check',K.counts.check],
+  ...(K.finNote?[['Finish: Project',dnToIso(K.finNote.xFin)],['Finish: Schedule Path',dnToIso(K.finNote.lev)]]:[]),['How to read it','Import problems must be fixed before the file is used as the baseline. Edits made in Project are listed to confirm. Expected changes come from scheduling and levelling and need nothing. Finished work is the anchor: its % complete and actual dates must not change.']];
+  const cols=[{h:'Bucket',w:26,t:Tt},{h:'Text1',w:28,t:Tt},{h:'Task',w:40,t:Tt},{h:'Field',w:16,t:Tt},{h:K.ref==='plan'?'Schedule Path':'Export',w:18,t:Tt},{h:'Project',w:18,t:Tt},{h:'Note',w:56,t:Tt},{h:'Fixed',w:8,t:Tt}];const ord={prob:0,since:1,check:2,edit:3};
+  return writeXlsx([{name:'Verdict',cols:[{h:'Item',w:36,t:Tt},{h:'Value',w:90,t:Tt}],rows:sum},{name:'Problems',cols,rows:K.out.filter(x=>x.b!=='exp').sort((a,b)=>ord[a.b]-ord[b.b]).map(x=>[BK[x.b],x.t1,x.name,x.field,String(x.ev),String(x.pv),x.note,''])},{name:'Expected changes',cols:cols.slice(0,7),rows:K.out.filter(x=>x.b==='exp').map(x=>[BK[x.b],x.t1,x.name,x.field,String(x.ev),String(x.pv),x.note])}])}
+function pickFileAs(accept){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.onchange=()=>res(i.files[0]||null);i.click()})}
+const MSP_HOW='<ol class="steps"><li>In Microsoft Project, open the project and choose <b>File › Save As</b>. Under “Save as type” pick <b>XML Format (*.xml)</b> and save a copy.</li>';
+function openCheckImport(){const st={x:null,xn:'',e:null,en:'',ref:'export'};
+  const c=modal(1,`<h2>Check Project import</h2><p class="note">Checks that the Schedule Path export came into Microsoft Project complete and correct, so the Project file can be trusted and saved as the baseline. It only reports: nothing in Schedule Path changes.</p>
+   ${MSP_HOW}<li>Pick that XML file here.</li><li>Choose what to compare it with: the export file the project was built from (best: an exact snapshot), or Schedule Path’s current plan (tasks you’ve updated since the export are listed separately).</li><li>Press <b>Check</b>, read the verdict, and download the workbook. Its Problems tab has a Fixed column to tick off.</li></ol>
+   <div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button class="btn" id="ckX">Pick Project XML…</button><span class="note" id="ckXn">No file yet</span></div>
+   <div class="row" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px"><label class="choice"><input type="radio" name="ckRef" value="export" checked> The export file</label><button class="btn sm" id="ckE">Pick export file…</button><span class="note" id="ckEn"></span></div>
+   <div class="row" style="margin-top:4px"><label class="choice"><input type="radio" name="ckRef" value="plan"> Schedule Path’s current plan</label></div>
+   <div id="ckOut" style="margin-top:10px"></div><div class="actions"><button class="btn" data-close>Close</button><button class="btn add" id="ckGo" disabled>Check</button></div>`,true);
+  const ready=()=>{$('ckGo').disabled=!(st.x&&(st.ref==='plan'||st.e))};
+  $('ckX').onclick=async()=>{const f=await pickFileAs('.xml');if(!f)return;try{st.x=readProjectXml(await f.text());st.xn=f.name;$('ckXn').textContent=`${f.name} · ${st.x.tasks.length} tasks`}catch(e){st.x=null;$('ckXn').textContent='Could not read it: '+e.message}ready()};
+  $('ckE').onclick=async()=>{const f=await pickFileAs('.xlsx');if(!f)return;try{st.e=readExportBook(await readXlsx(await f.arrayBuffer()));st.en=f.name;$('ckEn').textContent=`${f.name} · ${st.e.rows.filter(r=>r.t1&&!r.grp).length} tasks`;c.querySelector('input[value=export]').checked=true;st.ref='export'}catch(e){st.e=null;$('ckEn').textContent='Could not read it: '+e.message}ready()};
+  c.querySelectorAll('input[name=ckRef]').forEach(r=>r.onchange=()=>{st.ref=r.value;ready()});
+  $('ckGo').onclick=async()=>{const b=$('ckGo');b.disabled=true;b.textContent='Checking…';try{const E=st.ref==='plan'?await currentAsExport():st.e;const K=checkImport(st.x,E,st.ref);
+      $('ckOut').innerHTML=`<div style="border:1.5px solid var(--line);border-radius:10px;padding:10px 14px"><p style="margin:0 0 6px"><b class="${K.ok?'good':'warn'}">${esc(checkVerdictLine(K))}</b></p><ul class="tight"><li>Import problems: ${K.counts.prob}</li><li>Edits made in Project: ${K.counts.edit}</li>${st.ref==='plan'?`<li>Changed in Schedule Path since: ${K.counts.since}</li>`:''}<li>Expected changes (scheduling and levelling): ${K.counts.exp}</li>${K.counts.check?`<li>To check: ${K.counts.check}</li>`:''}${K.finNote?`<li>Finish: Project ${fmtY(K.finNote.xFin)} · Schedule Path ${fmtY(K.finNote.lev)}</li>`:''}</ul></div><div class="row" style="margin-top:8px"><button class="btn add" id="ckDl">Download workbook</button></div>`;
+      $('ckDl').onclick=()=>dlBlob(checkWorkbook(K,st.xn,st.en),`${safeName(P.name)} - Project import check - ${fileStamp()}.xlsx`).then(ok=>{if(ok!==false)toast('Workbook downloaded')})}catch(e){console.error(e);$('ckOut').innerHTML=`<p class="warn">Could not check: ${esc(e.message)}</p>`}b.disabled=false;b.textContent='Check again'}}
+/* ---------- Read back from Project ---------- */
+function openReadBack(){modal(1,`<h2>Read back from Project</h2><p class="note">Brings changes made in Microsoft Project back into Schedule Path so the two match. You see every change first and choose Keep or Take; it can be undone.</p>
+   ${MSP_HOW.replace('</li>',' Or save it as an Excel workbook that includes the Text1, Start, Finish, Actual Start, Actual Finish, % Complete and Notes columns.</li>')}<li>Pick that file here.</li><li>Review the changes: Take brings Project’s value in, Keep leaves Schedule Path as it is. Then press <b>Read back</b>.</li></ol>
+   <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn add" id="rbPick">Pick Project file (.xml or .xlsx)…</button></div>`,true);
+  $('rbPick').onclick=async()=>{const f=await pickFileAs('.xml,.xlsx');if(!f)return;try{let R;
+      if(/\.xml$/i.test(f.name)){const X=readProjectXml(await f.text());R={sheet:'XML',rows:X.tasks.filter(t=>t.t1&&!t.summary).map(t=>({t1:t.t1,name:t.name,start:t.start,finish:t.finish,as:t.as,af:t.af,pct:t.pct,notes:t.notes,has:{start:true,finish:true,pct:true,notes:true}}))}}
+      else{R=readProjectRows(await readXlsx(await f.arrayBuffer()));if(!R){toast('No “Text1” column found. Save from Project with the Text1 field included.');return}}
+      spShowReadBack(planSpImport(R.rows),f.name,R)}catch(e){console.error(e);toast('Could not read that file: '+e.message)}}}
+function spShowReadBack(plan,fname,R){const ch=plan.ch;
+  const c=modal(1,`<h2>Read back from Project</h2><p class="note">${esc(fname)} · ${R.sheet==='XML'?'Project XML':`sheet “${esc(R.sheet)}”`} · ${R.rows.length} tasks with Text1 · ${plan.matched} matched${plan.unmatched.length?` · ${plan.unmatched.length} not recognised`:''}. Nothing changes until you press Read back, and you can Undo it.</p>
+   ${ch.length?`<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;align-items:center"><button class="btn sm" id="rbKeep">Keep all</button><button class="btn sm" id="rbTake">Take all</button><span class="note" id="rbN"></span></div>
+   <div class="tablewrap" style="max-height:46vh;overflow:auto"><table><tr><th>What</th><th>Task</th><th>Field</th><th>Schedule Path</th><th>Project</th><th></th></tr>${ch.map((x,i)=>`<tr><td>${x.cat}</td><td><span class="gp">${esc(x.item)}</span> ${esc(nameOf(x.item))}</td><td>${esc(x.field)}</td><td class="gp">${esc(String(x.from??''))}</td><td>${esc(String(x.to??''))}</td><td style="white-space:nowrap"><label><input type="radio" name="rb${i}" value="keep"> Keep</label> <label><input type="radio" name="rb${i}" value="take" checked> Take</label></td></tr>`).join('')}</table></div>`:'<p><b>No differences found.</b> Schedule Path already matches the Project file.</p>'}
+   ${plan.unmatched.length?`<p class="note">Not recognised (first 10): ${plan.unmatched.slice(0,10).map(esc).join(', ')}</p>`:''}
+   <p class="note">Matched on Text1, the fixed code written by Schedule Path’s Microsoft Project export. Actuals come from Actual Start, Actual Finish and % Complete; plan dates from Project become “start no earlier than” dates on steps that haven’t started; notes become step notes.</p>
+   <div class="actions"><button class="btn" data-close>Cancel</button>${ch.length?'<button class="btn add" id="pjGo">Read back</button>':''}</div>`,true);
+  const cnt=()=>{const e=$('rbN');if(e)e.textContent=`${c.querySelectorAll('input[value=take]:checked').length} of ${ch.length} to take`};cnt();c.onchange=cnt;
+  if(ch.length){const all=v=>{c.querySelectorAll(`input[type=radio][value=${v}]`).forEach(r=>r.checked=true);cnt()};$('rbKeep').onclick=()=>all('keep');$('rbTake').onclick=()=>all('take')}
+  const go=$('pjGo');if(go)go.onclick=()=>{const pick=ch.filter((x,i)=>{const r=c.querySelector(`input[name=rb${i}]:checked`);return r&&r.value==='take'});if(!pick.length){toast('Nothing set to Take');return}closeM(1);
+    commit(()=>{pick.forEach(x=>{x.apply();log(`Read back from Project: ${x.item} ${x.field} ${x.from||'—'} → ${x.to}`)})},null,true);toast(`Took ${pick.length} change(s) from Microsoft Project (Undo to go back)`)}}
+/* ---------- template: only the missing tabs, pre-filled ---------- */
+async function inputTemplateMissing(){const Tt='s',Dd='d',N='n';const rd=spReadiness(null);const miss=n=>rd.find(r=>r.tab===n).st!=='have';const sh=[];const labs=spSysLabels();
+  const rm=[['Schedule Path input workbook',`Pre-filled with what this schedule has, for the tabs it’s missing. Fill them in, then use Load input workbook on the Shortest path tab. Statuses and actual dates always stay as they are in the schedule.`]];
+  if(miss('Systems'))sh.push({name:'Systems',cols:[{h:'System number',w:16,t:Tt},{h:'System name',w:48,t:Tt}],rows:Object.keys(labs).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(k=>{const l=labs[k];return[l.split(' - ')[0],l.includes(' - ')?l.split(' - ').slice(1).join(' - '):'']})});
+  if(miss('Higher Assemblies')){const hs=P.items.filter(it=>/\b(rack|console)\b/i.test(it.name));sh.push({name:'Higher Assemblies',cols:[{h:'Higher assembly',w:20,t:Tt},{h:'Name (for reference)',w:40,t:Tt},{h:'Tag inside',w:20,t:Tt}],rows:hs.map(it=>[it.id,it.name,''])})}
+  if(miss('Interfaces'))sh.push({name:'Interfaces',cols:[{h:'System A',w:40,t:Tt},{h:'System B',w:40,t:Tt},{h:'Team',w:14,t:Tt},{h:'After',w:28,t:Tt}],rows:[]});
+  if(miss('Teams'))sh.push({name:'Teams',cols:[{h:'Team',w:14,t:Tt},{h:'Engineers',w:10,t:N},{h:'Technicians',w:11,t:N},{h:'Available from',w:14,t:Dd},{h:'Hours budget',w:12,t:N}],rows:[['Team 1',2,2,null,null]]});
+  if(miss('Calendar'))sh.push({name:'Calendar',cols:[{h:'Date',w:14,t:Dd},{h:'Reason',w:30,t:Tt}],rows:[]});
+  rm.push(['Tabs included',sh.length?sh.map(s=>s.name).join(', ')+'. The other tabs come from this schedule, so they aren’t needed.':'None: this schedule already has every tab.'],
+    ['Higher Assemblies','One row per tag inside a rack or console: Higher assembly (its tag) and Tag inside. The racks and consoles found in this schedule are listed; add a row for each tag inside.'],
+    ['Interfaces','System A and System B (numbers, or “number - name”), Team, After (“431.10 / 428.04”, several with semicolons, or “431.10 / all”).'],
+    ['Settings','Installation deadline (optional): checked against the last installation. Project end (optional): checked against the finish (last test).']);
+  sh.unshift({name:'Read Me',cols:[{h:'Topic',w:26,t:Tt},{h:'What to put in it',w:120,t:Tt}],rows:rm});
+  if(await dlBlob(writeXlsx(sh),`${safeName(P.name)} - Input workbook template (missing tabs) - ${fileStamp()}.xlsx`))toast('Template ready')}
 
 /* ============ save file ============ */
 function fileStamp(){const n=new Date();return n.toLocaleDateString('en-CA')+' '+String(n.getHours()).padStart(2,'0')+String(n.getMinutes()).padStart(2,'0')}
@@ -2097,7 +2269,7 @@ function buildFile(){const D='d',N='n',T='s';const sh=[];
    if((o.ifc||[]).length)sh.push({name:'Interfaces',cols:[{h:'System A',w:34,t:T},{h:'System B',w:34,t:T},{h:'Team',w:16,t:T},{h:'After',w:24,t:T}],rows:o.ifc.map(r=>[r.a,r.b,r.team||'',r.after||''])});
    if(o.sys&&Object.keys(o.sys).length)sh.push({name:'System Names',cols:[{h:'System number',w:16,t:T},{h:'System name',w:40,t:T}],rows:Object.entries(o.sys).map(([k,v])=>[k,v])});
    if((o.teams||[]).length)sh.push({name:'Teams',cols:[{h:'Team',w:18,t:T},{h:'Engineers',w:10,t:N},{h:'Technicians',w:11,t:N},{h:'Available from',w:14,t:D},{h:'Hours budget',w:12,t:N}],rows:o.teams.map(t=>[t.name,t.eng??null,t.tech??null,t.avail??null,t.budget??null])});
-   if(o.set)sh.push({name:'Shortest Path Settings',cols:[{h:'Setting',w:18,t:T},{h:'Value',w:16,t:T}],rows:Object.entries(o.set).filter(([k,v])=>v!=null).map(([k,v])=>[k,k==='end'?dnToIso(v):String(v)])});
+   if(o.set)sh.push({name:'Shortest Path Settings',cols:[{h:'Setting',w:18,t:T},{h:'Value',w:16,t:T}],rows:Object.entries(o.set).filter(([k,v])=>v!=null).map(([k,v])=>[k,SP_DATEK.has(k)?dnToIso(v):String(v)])});
    if(P.terms)sh.push({name:'Terms',cols:[{h:'Term',w:14,t:T},{h:'Word',w:24,t:T}],rows:Object.entries(P.terms).map(([k,v])=>[k,v])});}
   sh.push({name:'Changes',cols:[{h:'When',w:18,t:T},{h:'What changed',w:100,t:T}],rows:P.changes.map(c=>[c.when,c.what])});
   const out=[];walkAll(k=>{if(k.k!=='i')return;const it=M.item[k.id],x=C.it[k.id];x.steps.forEach(s=>out.push([k.id,it.name,pathOf(it.group)||'',(M.type[it.type]||{}).name,s.name,(M.role[s.role]||{}).name,r1(s.hours),s.crew,s.s,s.ef,s.dur,x.float,x.crit?'yes':'no']))});
@@ -2129,7 +2301,7 @@ function parseSP(wb){const keyOf=n=>Object.keys(wb).find(k=>k.toLowerCase()===n.
   p.changes=get('Changes').map(r=>({when:toStr(r.When),what:toStr(r['What changed'])}));
   {const o={ha:get('Higher Assemblies').map(r=>[toStr(r['Higher assembly']),toStr(r.Inside)]).filter(r=>r[0]&&r[1]),ifc:get('Interfaces').map(r=>({a:toStr(r['System A']),b:toStr(r['System B']),team:toStr(r.Team),after:toStr(r.After)})).filter(r=>r.a&&r.b),
     teams:get('Teams').map(r=>{const t={name:toStr(r.Team)};const e=toNum(r.Engineers),c=toNum(r.Technicians),d=toDn(r['Available from']),b=toNum(r['Hours budget']);if(e!=null)t.eng=e;if(c!=null)t.tech=c;if(d!=null)t.avail=d;if(b!=null)t.budget=b;return t}).filter(t=>t.name),set:{}};
-   get('Shortest Path Settings').forEach(r=>{const k=toStr(r.Setting),v=toStr(r.Value);if(!k)return;o.set[k]=k==='end'?isoToDn(v):v==='true'?true:v==='false'?false:(v===''||isNaN(+v))?v:+v});
+   get('Shortest Path Settings').forEach(r=>{const k=toStr(r.Setting),v=toStr(r.Value);if(!k)return;o.set[k]=SP_DATEK.has(k)?isoToDn(v):v==='true'?true:v==='false'?false:(v===''||isNaN(+v))?v:+v});
    {const sn={};get('System Names').forEach(r=>{const k=toStr(r['System number']),v=toStr(r['System name']);if(k&&v)sn[k]=v});if(Object.keys(sn).length)o.sys=sn}
    if(o.ha.length||o.ifc.length||o.teams.length||Object.keys(o.set).length||o.sys)p.opt=o;
    const tm={};get('Terms').forEach(r=>{const k=toStr(r.Term),v=toStr(r.Word);if(k&&v)tm[k]=v});if(Object.keys(tm).length)p.terms=tm}
@@ -2279,7 +2451,7 @@ function init(){
     $('resumeBtn').onclick=()=>{P=normProject(ses.P);FILENAME=ses.FILENAME||'';OPENK=ses.OPENK||null;OPENLOAD=ses.OPENLOAD||null;compute();if(!OPENK){OPENK=kpiSnap();OPENLOAD=loadSnap()}setDirty(!!ses.dirty);showApp();refresh()}}
   // header
   $('undo').onclick=undo;$('hNew').onclick=()=>guard(newDialog);$('hOpen').onclick=()=>guard(()=>pickFile('open'));$('saveas').onclick=saveAs;
-  $('hMsp').onclick=doProjectExport;$('hMspUpd').onclick=doSpUpdate;$('repMspUpd').onclick=doSpUpdate;$('hMspImp').onclick=importSpProject;$('repMspImp').onclick=importSpProject;
+  $('hMsp').onclick=doProjectExport;$('hMspUpd').onclick=doSpUpdate;$('repMspUpd').onclick=doSpUpdate;$('hMspImp').onclick=openReadBack;$('repMspImp').onclick=openReadBack;$('hMspChk').onclick=openCheckImport;$('repMspChk').onclick=openCheckImport;
   $('trackBody').addEventListener('change',e=>{const i=e.target.closest('.trPct');if(i)setTimeout(()=>setPct(i.dataset.i,i.dataset.s,i.value),0)});$('hPdf').onclick=doReportPdf;
   const fm=$('fileMenu');$('hFile').onclick=e=>{e.stopPropagation();fm.hidden=!fm.hidden;$('hFile').setAttribute('aria-expanded',String(!fm.hidden))};fm.addEventListener('click',()=>{fm.hidden=true});document.addEventListener('click',e=>{if(!e.target.closest('.menuwrap'))fm.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')fm.hidden=true});$('repMsp').onclick=doProjectExport;$('repPdf').onclick=doReportPdf;$('levelBtn').onclick=levelDialog;$('lockBase').onclick=lockDialog;
   $('bcmp').onchange=e=>{P.bcmp=+e.target.value===P.baselines.length-1?null:+e.target.value;saveSession();render()};
